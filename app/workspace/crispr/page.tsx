@@ -228,17 +228,17 @@ export default function CrisprPage() {
               />
             </label>
             <div className="flex flex-wrap items-center gap-2">
-              <button type="button" onClick={() => setSequence(demoSequence())} className="btn-ghost !px-3 !py-2 text-xs">
+              <button type="button" onClick={() => setSequence(demoSequence())} className="btn-ghost px-3 py-2 text-xs">
                 Demo target
               </button>
-              <button type="button" onClick={fetchFromDna} className="btn-ghost !px-3 !py-2 text-xs">
+              <button type="button" onClick={fetchFromDna} className="btn-ghost px-3 py-2 text-xs">
                 From DNA registry
               </button>
               <button
                 type="button"
                 onClick={useWorkspaceSequence}
                 disabled={!workspace.sequence}
-                className="btn-ghost !px-3 !py-2 text-xs disabled:opacity-40"
+                className="btn-ghost px-3 py-2 text-xs disabled:opacity-40"
                 title="Use the sequence (and selection) currently in the workspace store"
               >
                 Use workspace sequence
@@ -265,7 +265,7 @@ export default function CrisprPage() {
 
           <div className="mt-4 flex flex-wrap items-center gap-3">
             <CrisprToolSwitcher active={tool} onChange={setTool} disabled={busy} />
-            <button type="button" onClick={run} disabled={busy || !sequence} className="btn-primary ml-auto !px-4 !py-2 text-xs disabled:opacity-50">
+            <button type="button" onClick={run} disabled={busy || !sequence} className="btn-primary ml-auto px-4 py-2 text-xs disabled:opacity-50">
               {busy ? "Designing…" : "Design guides"}
             </button>
           </div>
@@ -331,11 +331,11 @@ export default function CrisprPage() {
           {/* Guide actions: exclude/reset, manual entry, plasmid handoff */}
           <Panel title="Guide actions" note="edit the result set — then design the plasmid" className="mt-6" bodyClassName="p-4">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="chip !py-0.5 text-[9px]">
+              <span className="chip py-0.5 text-[9px]">
                 {excludedIds.size} excluded · {activeGuides.length} active
               </span>
               {excludedIds.size > 0 && (
-                <button type="button" onClick={() => setExcludedIds(new Set())} className="btn-ghost !px-2.5 !py-1 text-[10px]">
+                <button type="button" onClick={() => setExcludedIds(new Set())} className="btn-ghost px-2.5 py-1 text-[10px]">
                   reset exclusions
                 </button>
               )}
@@ -343,7 +343,7 @@ export default function CrisprPage() {
                 type="button"
                 onClick={designPlasmid}
                 disabled={!selectedGuide || excludedIds.has(selectedGuide.id)}
-                className="btn-primary inline-flex items-center gap-1.5 !px-3 !py-1.5 text-[11px] disabled:opacity-40"
+                className="btn-primary inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] disabled:opacity-40"
               >
                 Design plasmid with this guide
               </button>
@@ -383,7 +383,7 @@ export default function CrisprPage() {
                 </select>
               </label>
               <button type="button" onClick={addManualGuide} disabled={sequence.length === 0}
-                className="btn-ghost !px-3 !py-1.5 text-[11px] disabled:opacity-40">
+                className="btn-ghost px-3 py-1.5 text-[11px] disabled:opacity-40">
                 + add guide
               </button>
             </div>

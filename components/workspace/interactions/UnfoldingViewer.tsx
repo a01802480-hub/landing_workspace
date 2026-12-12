@@ -341,19 +341,19 @@ export function UnfoldingViewer({
         )}
       </div>
       <div className="flex shrink-0 flex-wrap items-center gap-2">
-        <span className="chip stat-num !py-0.5 text-[10px]">
+        <span className="chip stat-num py-0.5 text-[10px]">
           RMSD {fmt(rmsd, 2)} Å
         </span>
-        <span className="chip stat-num !py-0.5 text-[10px]">
+        <span className="chip stat-num py-0.5 text-[10px]">
           unfolded {unfoldedPct}% · {solventLabel}
         </span>
         {typeof dielectric === "number" && (
-          <span className="chip stat-num !py-0.5 text-[10px]">ε {fmt(dielectric, 1)}</span>
+          <span className="chip stat-num py-0.5 text-[10px]">ε {fmt(dielectric, 1)}</span>
         )}
         {typeof temperatureC === "number" && (
-          <span className="chip stat-num !py-0.5 text-[10px]">{temperatureC}°C</span>
+          <span className="chip stat-num py-0.5 text-[10px]">{temperatureC}°C</span>
         )}
-        <span className="chip !py-0.5 text-[10px]">
+        <span className="chip py-0.5 text-[10px]">
           <span aria-hidden className="h-2 w-2 rounded-full" style={{ background: NATIVE_COLOR }} />
           surface
           <span aria-hidden className="ml-1 h-2 w-2 rounded-full" style={{ background: EXPOSED_COLOR }} />

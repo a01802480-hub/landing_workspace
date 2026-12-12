@@ -49,7 +49,10 @@ import {
 import { downloadText } from "@/lib/export";
 import {
   annotationColor,
+  convertBases,
+  inferMoleculeType,
   shiftAnnotations,
+  type MoleculeType,
   type SequenceSelection,
   type WorkspaceSequence,
 } from "@/lib/sequences";
@@ -59,6 +62,12 @@ interface WorkspaceState {
   selection: SequenceSelection | null;
   setSequence: (seq: WorkspaceSequence | null) => void;
   setSelection: (sel: SequenceSelection | null) => void;
+  /** Update sequence metadata (title, description, circularity) in place. */
+  updateSequenceMeta: (patch: Partial<Pick<WorkspaceSequence, "name" | "description" | "circular">>) => void;
+  /** Convert active sequence between DNA (T) and RNA (U) with audit tracking. */
+  convertMolecule: (target: MoleculeType) => Promise<void>;
+  /** Remove an annotation/feature by index. */
+  removeAnnotation: (index: number) => void;
   /** The global resource registry — imported files, drag-and-drop inputs. */
   resources: Resource[];
   /** Register only — never changes the active sequence. */
@@ -175,6 +184,25 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     setAudit(null); // the log is re-genesised on the first edit of this sequence
   }, []);
 
+  const updateSequenceMeta = useCallback(
+    (patch: Partial<Pick<WorkspaceSequence, "name" | "description" | "circular">>) => {
+      setSequenceState((prev) => (prev ? { ...prev, ...patch } : prev));
+    },
+    [],
+  );
+
+  const removeAnnotation = useCallback((index: number) => {
+    setSequenceState((prev) => {
+      if (!prev || index < 0 || index >= prev.annotations.length) return prev;
+      return {
+        ...prev,
+        annotations: prev.annotations.filter((_, i) => i !== index),
+        features: prev.features.filter((_, i) => i !== index),
+        revision: prev.revision + 1,
+      };
+    });
+  }, []);
+
   const addResource = useCallback((r: Resource) => {
     setResources((prev) => [r, ...prev.filter((p) => p.id !== r.id)].slice(0, MAX_RESOURCES));
   }, []);
@@ -191,7 +219,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     try {
       const text = normalizeEditText(op.kind === "insert" ? op.text : op.text);
       if (text && !EDIT_ALPHABET_RE.test(text)) {
-        throw new Error("The edit contains characters outside the IUPAC DNA alphabet.");
+        throw new Error("The edit contains characters outside the IUPAC DNA/RNA alphabet.");
       }
       const normalized: EditOp = op.kind === "insert" ? { kind: "insert", at: op.at, text } : { kind: "replace", start: op.start, end: op.end, text };
       const after = applyEditToSequence(before.seq, normalized);
@@ -292,12 +320,40 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     );
   }, [audit]);
 
+  const convertMolecule = useCallback(
+    async (target: MoleculeType) => {
+      const current = sequenceRef.current;
+      if (!current) return;
+      const curType = inferMoleculeType(current);
+      if (curType === target) return;
+      const converted = convertBases(current.seq, target);
+      const nextCircular = target === "rna" ? false : current.circular;
+      if (converted === current.seq) {
+        setSequenceState({ ...current, moleculeType: target, circular: nextCircular, revision: current.revision + 1 });
+        return;
+      }
+      setSequenceState({
+        ...current,
+        seq: converted,
+        moleculeType: target,
+        circular: nextCircular,
+        enzymes: target === "rna" ? [] : current.enzymes,
+        revision: current.revision + 1,
+      });
+      await recordAuditNote("annotate", `converted molecule from ${curType.toUpperCase()} to ${target.toUpperCase()}`);
+    },
+    [recordAuditNote],
+  );
+
   const value = useMemo(
     () => ({
       sequence,
       selection,
       setSequence,
       setSelection,
+      updateSequenceMeta,
+      convertMolecule,
+      removeAnnotation,
       resources,
       addResource,
       removeResource,
@@ -310,7 +366,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       verifyHistory,
       exportAudit,
     }),
-    [sequence, selection, setSequence, resources, addResource, removeResource, hydrated, audit, editing, editSequence, recordAuditNote, annotateSelection, verifyHistory, exportAudit],
+    [sequence, selection, setSequence, updateSequenceMeta, convertMolecule, removeAnnotation, resources, addResource, removeResource, hydrated, audit, editing, editSequence, recordAuditNote, annotateSelection, verifyHistory, exportAudit],
   );
 
   return <WorkspaceContext.Provider value={value}>{children}</WorkspaceContext.Provider>;

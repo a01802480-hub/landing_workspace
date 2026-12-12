@@ -70,7 +70,7 @@ async def impact(req: VariantImpactRequest) -> dict:
     }
 
 
-_UNIPROT_RE = r"^[OPQ][0-9][A-Z0-9]{3}[0-9]|[A-NR-Z][0-9]([A-Z][A-Z0-9]{2}[0-9]){1,2}$"
+_UNIPROT_RE = r"^([OPQ][0-9][A-Z0-9]{3}[0-9]|[A-NR-Z][0-9]([A-Z][A-Z0-9]{2}[0-9]){1,2})$"
 _SCAN_JOB_RE = r"^[A-Za-z0-9_-]{1,80}$"
 
 

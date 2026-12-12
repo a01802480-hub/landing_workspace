@@ -19,9 +19,9 @@ export const ALIGNMENT_COLORS = {
 export function AlignmentLegend() {
   return (
     <span className="flex flex-wrap items-center gap-3 text-xs text-mist/80">
-      <span className="chip !py-0.5">match</span>
-      <span className="chip !border-[#c98500]/50 !py-0.5 !text-[#9a6b00]">mismatch</span>
-      <span className="chip !py-0.5 !text-mist/50">gap</span>
+      <span className="chip py-0.5">match</span>
+      <span className="chip !border-[#c98500]/50 py-0.5 !text-[#9a6b00]">mismatch</span>
+      <span className="chip py-0.5 !text-mist/50">gap</span>
     </span>
   );
 }

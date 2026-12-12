@@ -38,8 +38,6 @@
   "exclude": [
     "node_modules",
     "out",
-    "biostream_landing-master",
-    "protv3-main",
     "backend"
   ]
 }

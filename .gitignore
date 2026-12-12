@@ -3,6 +3,7 @@ node_modules/
 .next/
 out/
 .pnpm-store/
+*.tsbuildinfo
 
 # Secrets — NEVER commit these. backend/.env holds every key
 # (UniProt/Ensembl/Entrez, Nextflow Tower, Anthropic, Pinecone).
@@ -23,14 +24,13 @@ backend/var.json
 backend/var2.json
 backend/rcsb.json
 
-# Local API tokens (loaded by claude.ps1 instead of hardcoding)
-deepseek.token
-claude.token
+# Local API tokens
 *.token
 
 # Python
 __pycache__/
 *.pyc
+.pytest_cache/
 .venv/
 venv/
 

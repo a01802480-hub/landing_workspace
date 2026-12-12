@@ -49,26 +49,29 @@ export function Hero() {
       <div className="relative mx-auto flex w-full max-w-5xl flex-1 flex-col items-center justify-center px-6 pt-24 pb-16 text-center">
         <p data-hero-fade className={fade("chip mb-8")}>
           <span className="h-1.5 w-1.5 rounded-full bg-glow-cyan" />
-          GLOBAL INNOVATION BUILD · UNIFIED BIOINFORMATICS WORKSPACE
+          UNIFIED BIOINFORMATICS WORKSPACE · DNA · RNA · 3D · WORKFLOWS
         </p>
         <h1 data-hero-fade className={fade("max-w-3xl text-5xl leading-[1.08] font-semibold tracking-tight text-frost sm:text-6xl")}>
-          Protein analysis,
+          Genomic &amp; protein design,
           <br />
           <span className="text-gradient">weightless.</span>
         </h1>
         <p data-hero-fade className={fade("mt-6 max-w-2xl text-lg leading-relaxed text-mist")}>
-          Align sequences, inspect LIG1 backbone writhe in 3D, and predict variant impact —
-          in one floating workspace. Structures render live; scores aggregate from
-          AlphaFold, AlphaMissense and SIFT.
+          Create, select, and edit DNA &amp; RNA sequences in one unified file. Search NIH GenBank,
+          UniProt, InterPro, and 6-frame amino acids from the top bar — with 3D structures, CRISPR,
+          variant scanning, and DAG workflows one popup away.
         </p>
         <div data-hero-fade className={fade("mt-10 flex flex-wrap items-center justify-center gap-4")}>
-          <Link href="/workspace/structure" className="btn-primary">
-            Open the 3D workspace
+          <Link href="/workspace" className="btn-primary">
+            Open unified workspace
             <ArrowRight aria-hidden className="h-4 w-4" />
           </Link>
-          <Link href="/workspace/comparative" className="btn-ghost">
-            Comparative genomics
-          </Link>
+          <a href="#showcase" className="btn-ghost">
+            Try live preview
+          </a>
+          <a href="#documentation" className="btn-ghost">
+            Documentation
+          </a>
         </div>
       </div>
       <div data-hero-fade className={fade("relative mb-8 flex justify-center")}>

@@ -268,13 +268,13 @@ export const LinearMap = memo(function LinearMap({
           {Object.entries(BASE_COLORS)
             .filter(([b]) => b !== "N")
             .map(([b, c]) => (
-              <span key={b} className="chip !py-0.5 text-[9px]">
+              <span key={b} className="chip py-0.5 text-[9px]">
                 <span aria-hidden className="h-2 w-2 rounded-full" style={{ background: c }} />
                 {b}
               </span>
             ))}
           {registry.sites.slice(0, 8).map((s, i) => (
-            <span key={`${s.enzyme}:${s.start}`} className="chip !py-0.5 text-[9px]">
+            <span key={`${s.enzyme}:${s.start}`} className="chip py-0.5 text-[9px]">
               <span aria-hidden className="h-2 w-2 rounded-full" style={{ background: enzymeColor(s.enzyme) }} />
               {s.enzyme} {s.start + 1}
             </span>

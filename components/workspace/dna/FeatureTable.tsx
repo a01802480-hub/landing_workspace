@@ -46,7 +46,7 @@ export function FeatureTable({ className = "" }: { className?: string }) {
           {rows.length} annotated regions · click a row to select it on the map
         </p>
         {selection && (
-          <button type="button" onClick={() => setSelection(null)} className="btn-ghost ml-auto !px-2.5 !py-0.5 text-[10px]">
+          <button type="button" onClick={() => setSelection(null)} className="btn-ghost ml-auto px-2.5 py-0.5 text-[10px]">
             clear selection
           </button>
         )}

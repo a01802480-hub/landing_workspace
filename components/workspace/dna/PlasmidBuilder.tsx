@@ -202,7 +202,7 @@ export function PlasmidBuilder() {
         {parts.map((part) => (
           <div key={part.id} className="rounded-lg border border-ink-950/10 bg-white/60 p-2">
             <div className="flex items-center gap-2">
-              <span className="chip !py-0.5 text-[9px]">{part.role}</span>
+              <span className="chip py-0.5 text-[9px]">{part.role}</span>
               <span className="min-w-0 flex-1 truncate text-[10px] font-medium text-frost">{part.name}</span>
               <button
                 type="button"
@@ -238,7 +238,7 @@ export function PlasmidBuilder() {
             )}
           </div>
         ))}
-        <button type="button" onClick={addCustomPart} className="btn-ghost self-start !px-2.5 !py-1 text-[10px]">
+        <button type="button" onClick={addCustomPart} className="btn-ghost self-start px-2.5 py-1 text-[10px]">
           + add part
         </button>
       </div>
@@ -256,7 +256,7 @@ export function PlasmidBuilder() {
             key={m.id}
             type="button"
             onClick={() => setMode(m.id)}
-            className={`chip !py-0.5 text-[9px] transition-colors duration-300 ease-out ${
+            className={`chip py-0.5 text-[9px] transition-colors duration-300 ease-out ${
               mode === m.id ? "border-glow-violet/50 bg-glow-violet/15 text-frost" : "hover:text-frost"
             }`}
           >
@@ -278,7 +278,7 @@ export function PlasmidBuilder() {
         type="button"
         onClick={() => void build()}
         disabled={editing}
-        className="btn-primary !px-3 !py-1.5 text-[11px] disabled:opacity-40"
+        className="btn-primary px-3 py-1.5 text-[11px] disabled:opacity-40"
       >
         {editing ? "Assembling…" : `Assemble (${totalBp.toLocaleString()} bp)`}
       </button>

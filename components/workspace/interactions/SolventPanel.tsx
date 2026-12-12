@@ -190,7 +190,7 @@ export function SolventPanel({
             <div role="alert" className="rounded-xl border border-[#d03b3b]/30 bg-[#d03b3b]/5 p-4">
               <p className="text-sm font-medium text-frost">Solvent curve unavailable</p>
               <p className="mt-1 text-xs leading-relaxed text-mist/80">{error}</p>
-              <button type="button" onClick={reload} className="btn-ghost mt-3 !px-4 !py-1.5 text-xs">
+              <button type="button" onClick={reload} className="btn-ghost mt-3 px-4 py-1.5 text-xs">
                 Retry
               </button>
             </div>
@@ -250,7 +250,7 @@ export function SolventPanel({
             type="button"
             onClick={exportCsv}
             disabled={!data}
-            className="btn-ghost shrink-0 !px-2.5 !py-1 text-[10px]"
+            className="btn-ghost shrink-0 px-2.5 py-1 text-[10px]"
           >
             CSV
           </button>

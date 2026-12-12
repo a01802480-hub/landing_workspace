@@ -68,7 +68,7 @@ export function HistoryPanel() {
           type="button"
           onClick={() => void runVerify()}
           disabled={busy || editing}
-          className="btn-primary inline-flex items-center gap-1.5 !px-3 !py-1.5 text-[11px] disabled:opacity-40"
+          className="btn-primary inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] disabled:opacity-40"
         >
           <ShieldCheck className="h-3.5 w-3.5" /> {busy ? "Verifying…" : "Verify chain"}
         </button>
@@ -76,7 +76,7 @@ export function HistoryPanel() {
           type="button"
           onClick={() => void exportAudit()}
           disabled={busy || editing}
-          className="btn-ghost inline-flex items-center gap-1.5 !px-3 !py-1.5 text-[11px] disabled:opacity-40"
+          className="btn-ghost inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] disabled:opacity-40"
         >
           <Download className="h-3.5 w-3.5" /> Export report
         </button>
@@ -104,7 +104,7 @@ export function HistoryPanel() {
           return (
             <li key={`${entry.seq}-${entry.ts}`} className="rounded-lg border border-ink-950/5 bg-white/70 p-2">
               <div className="flex items-center gap-2">
-                <span className="chip !py-0.5 text-[9px]">{KIND_LABEL[entry.kind] ?? entry.kind}</span>
+                <span className="chip py-0.5 text-[9px]">{KIND_LABEL[entry.kind] ?? entry.kind}</span>
                 <span className="stat-num text-[9px] text-mist/60">rev {entry.seq}</span>
                 <span className="ml-auto text-[9px] text-mist/50">
                   {new Date(entry.ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}

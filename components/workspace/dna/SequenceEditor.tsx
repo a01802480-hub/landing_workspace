@@ -116,7 +116,7 @@ export function SequenceEditor() {
       return;
     }
     if (!EDIT_ALPHABET_RE.test(clean)) {
-      setError("The draft contains characters outside the IUPAC DNA alphabet (ACGT + ambiguity codes).");
+      setError("The draft contains characters outside the IUPAC DNA/RNA alphabet (ACGTU + ambiguity codes).");
       return;
     }
     setError(null);
@@ -275,7 +275,7 @@ export function SequenceEditor() {
               type="button"
               onClick={() => void apply()}
               disabled={editing || !dirty || !draftValid}
-              className="btn-primary inline-flex items-center gap-1.5 !px-3 !py-1.5 text-[11px] disabled:opacity-40"
+              className="btn-primary inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] disabled:opacity-40"
             >
               <Check className="h-3 w-3" /> {editing ? "Applying…" : "Apply"}
             </button>
@@ -287,7 +287,7 @@ export function SequenceEditor() {
                 setError(null);
               }}
               disabled={editing || !dirty}
-              className="btn-ghost inline-flex items-center gap-1.5 !px-3 !py-1.5 text-[11px] disabled:opacity-40"
+              className="btn-ghost inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] disabled:opacity-40"
             >
               <RotateCcw className="h-3 w-3" /> Reset
             </button>
@@ -316,7 +316,7 @@ export function SequenceEditor() {
                 aria-label="Replacement text"
                 className="glass-panel min-w-0 flex-1 px-2.5 py-1.5 font-mono text-xs text-frost placeholder:text-mist/40 focus:border-glow-violet/50 focus:outline-none"
               />
-              <button type="button" onClick={() => void replaceSelection()} disabled={editing} className="btn-ghost !px-2.5 !py-1 text-[10px] disabled:opacity-40">
+              <button type="button" onClick={() => void replaceSelection()} disabled={editing} className="btn-ghost px-2.5 py-1 text-[10px] disabled:opacity-40">
                 Replace
               </button>
             </div>
@@ -324,7 +324,7 @@ export function SequenceEditor() {
               type="button"
               onClick={() => void deleteSelection()}
               disabled={editing}
-              className="btn-ghost inline-flex items-center gap-1.5 self-start !px-2.5 !py-1 text-[10px] disabled:opacity-40"
+              className="btn-ghost inline-flex items-center gap-1.5 self-start px-2.5 py-1 text-[10px] disabled:opacity-40"
             >
               <Scissors className="h-3 w-3" /> Delete selection
             </button>
@@ -346,7 +346,7 @@ export function SequenceEditor() {
             aria-label="Insert text"
             className="glass-panel min-w-0 flex-1 px-2.5 py-1.5 font-mono text-xs text-frost placeholder:text-mist/40 focus:border-glow-violet/50 focus:outline-none"
           />
-          <button type="button" onClick={() => void insertAtPosition()} disabled={editing} className="btn-ghost !px-2.5 !py-1 text-[10px] disabled:opacity-40">
+          <button type="button" onClick={() => void insertAtPosition()} disabled={editing} className="btn-ghost px-2.5 py-1 text-[10px] disabled:opacity-40">
             Insert
           </button>
         </div>
@@ -380,7 +380,7 @@ export function SequenceEditor() {
               <option value="1">+ strand</option>
               <option value="-1">− strand</option>
             </select>
-            <button type="button" onClick={annotate} className="btn-ghost !px-2.5 !py-1 text-[10px]">
+            <button type="button" onClick={annotate} className="btn-ghost px-2.5 py-1 text-[10px]">
               Add feature
             </button>
           </div>

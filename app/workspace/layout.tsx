@@ -1,41 +1,45 @@
 import { ClinicalBackdrop } from "@/components/bits/ClinicalBackdrop";
-import { SideRail } from "@/components/workspace/shell/SideRail";
-import { TopBar } from "@/components/workspace/shell/TopBar";
-import { ResourceSidebar } from "@/components/workspace/shell/ResourceSidebar";
-import { WorkspaceContextBar } from "@/components/workspace/shell/WorkspaceContextBar";
+import { ProjectExplorerColumn } from "@/components/workspace/shell/ProjectExplorerColumn";
+import { RightInspectorColumn } from "@/components/workspace/shell/RightInspectorColumn";
+import { RightToolBar } from "@/components/workspace/shell/RightToolBar";
+import { ToolPopupHost } from "@/components/workspace/shell/ToolPopupHost";
+import { TopSearchBar } from "@/components/workspace/shell/TopSearchBar";
 import { DagRunsProvider } from "@/lib/dagContext";
 import { IdeProvider } from "@/lib/ide";
+import { ProjectTreeProvider } from "@/lib/projectTree";
 import { WorkspaceProvider } from "@/lib/workspaceStore";
 
 /**
- * Workspace shell — Benchling-style app frame: collapsible left rail,
- * floating status bar, and a viewport that each tool fills (the structure
- * workspace uses split panes; document-style tools scroll internally).
- * The clinical backdrop (aurora + dot field) floats behind every panel.
+ * Unified Workspace Shell — Inverted Orientation + Minimized Tool Popups:
  *
- * The whole workspace sits inside WorkspaceProvider: the active sequence
- * and selection are shared across the DNA canvas, the flow builder and the
- * CRISPR tools — a region selected on the map is exactly what a tool node
- * sends upstream. IdeProvider owns the IDE tab state (hash-routed), which
- * the SideRail and TopBar both read on /workspace.
+ *  - Top:       TopSearchBar (NIH GenBank, UniProt/InterPro, PDB, Amino Acid search + New File)
+ *  - Far Left:  ProjectExplorerColumn (VS Code-style projects, folders, files & annotations tree)
+ *  - Left:      RightInspectorColumn (Properties + Editor/History/Plasmid/Digest; collapsed by default)
+ *  - Center:    Wide-open editable DNA/RNA/Note file canvas (unobstructed working area)
+ *  - Far Right: RightToolBar (minimized icon buttons for Workflow Builder, CRISPR, 3D Structure,
+ *               Variants, Comparative, Docking, Pipelines + floating `+` picker)
+ *  - Overlay:   ToolPopupHost (spacious keep-alive floating popups opened only when clicked)
  */
 export default function WorkspaceLayout({ children }: { children: React.ReactNode }) {
   return (
     <WorkspaceProvider>
-      <IdeProvider>
-        <DagRunsProvider>
-          <div className="relative flex h-dvh overflow-hidden">
-            <ClinicalBackdrop />
-            <SideRail />
-            <ResourceSidebar />
-            <div className="relative z-10 flex min-w-0 flex-1 flex-col">
-              <TopBar />
-              <WorkspaceContextBar />
-              <main className="min-h-0 flex-1">{children}</main>
+      <ProjectTreeProvider>
+        <IdeProvider>
+          <DagRunsProvider>
+            <div className="relative flex h-dvh flex-col overflow-hidden">
+              <ClinicalBackdrop />
+              <TopSearchBar />
+              <div className="relative z-10 flex min-h-0 flex-1 overflow-hidden">
+                <ProjectExplorerColumn />
+                <RightInspectorColumn />
+                <main className="min-w-0 flex-1 overflow-hidden">{children}</main>
+                <RightToolBar />
+              </div>
+              <ToolPopupHost />
             </div>
-          </div>
-        </DagRunsProvider>
-      </IdeProvider>
+          </DagRunsProvider>
+        </IdeProvider>
+      </ProjectTreeProvider>
     </WorkspaceProvider>
   );
 }

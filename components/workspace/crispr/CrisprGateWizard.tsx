@@ -100,7 +100,7 @@ export function CrisprGateWizard({
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" onClick={buildPlan} disabled={!selected || disabled} className="btn-primary !px-3.5 !py-1.5 text-xs disabled:opacity-50">
+        <button type="button" onClick={buildPlan} disabled={!selected || disabled} className="btn-primary px-3.5 py-1.5 text-xs disabled:opacity-50">
           <Check className="mr-1.5 h-3.5 w-3.5" /> Confirm knockout plan
         </button>
         {plan && (
@@ -108,7 +108,7 @@ export function CrisprGateWizard({
             <button
               type="button"
               onClick={() => downloadText(`${geneLabel || "target"}-knockout-plan.json`, JSON.stringify(plan, null, 2))}
-              className="btn-ghost inline-flex items-center gap-1.5 !px-3 !py-1.5 text-xs"
+              className="btn-ghost inline-flex items-center gap-1.5 px-3 py-1.5 text-xs"
             >
               <Download className="h-3.5 w-3.5" /> JSON
             </button>
@@ -124,7 +124,7 @@ export function CrisprGateWizard({
               }}
               scroll={false}
               onClick={() => selectTab("pipelines")}
-              className="btn-ghost inline-flex items-center gap-1.5 !px-3 !py-1.5 text-xs"
+              className="btn-ghost inline-flex items-center gap-1.5 px-3 py-1.5 text-xs"
             >
               <Workflow className="h-3.5 w-3.5" /> Run in Nextflow
             </Link>

@@ -69,8 +69,8 @@ export const AUDIT_MAX_ENTRIES = 200;
 export const AUDIT_ORIGINAL_TEXT_CAP = 2000;
 export const AUDIT_SUMMARY_CAP = 300;
 
-/** IUPAC DNA alphabet the editor accepts (ambiguous bases allowed). */
-export const EDIT_ALPHABET_RE = /^[ACGTNRYKMSWBDHV]*$/;
+/** IUPAC DNA/RNA alphabet the editor accepts (ambiguous bases + U allowed). */
+export const EDIT_ALPHABET_RE = /^[ACGTUNRYKMSWBDHV]*$/;
 
 export function normalizeEditText(text: string): string {
   return text.replace(/\s+/g, "").toUpperCase();

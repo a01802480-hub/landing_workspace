@@ -41,52 +41,106 @@ function readCsrfToken(): string {
   }
 }
 
+let csrfBootstrapPromise: Promise<void> | null = null;
+
+async function ensureCsrfCookie(timeoutMs: number): Promise<void> {
+  if (readCsrfToken()) return;
+  if (!csrfBootstrapPromise) {
+    csrfBootstrapPromise = (async () => {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), Math.min(timeoutMs, 10_000));
+      try {
+        await fetch(`${API_BASE}/api/health`, {
+          method: "GET",
+          headers: { Accept: "application/json" },
+          credentials: "include",
+          signal: controller.signal,
+        });
+      } finally {
+        clearTimeout(timer);
+        csrfBootstrapPromise = null;
+      }
+    })();
+  }
+  await csrfBootstrapPromise;
+}
+
 /** Raw fetch against the FastAPI backend. Throws Error with a safe message. */
 export async function apiRaw<T = unknown>(path: string, opts: ApiOptions = {}): Promise<T> {
   const { method = "GET", body, timeoutMs = 30_000, headers = {} } = opts;
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
 
-  const init: RequestInit = {
-    method,
-    headers: { Accept: "application/json", ...headers },
-    signal: controller.signal,
-    // The backend is a different origin (localhost:8000 vs :3000) — without
-    // credentials the CSRF cookie is neither planted by GETs nor echoed by
-    // POSTs, and every state-changing call dies with a 403. SameSite=Lax is
-    // fine here: both origins are the same site (localhost).
-    credentials: "include",
+  if (method !== "GET" && !readCsrfToken()) {
+    try {
+      await ensureCsrfCookie(timeoutMs);
+    } catch {
+      /* proceed so the caller gets the standard reachability error below */
+    }
+  }
+
+  const runFetch = async (): Promise<Response> => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+    const reqHeaders: Record<string, string> = { Accept: "application/json", ...headers };
+    const init: RequestInit = {
+      method,
+      headers: reqHeaders,
+      signal: controller.signal,
+      // The backend is a different origin (localhost:8000 vs :3000) — without
+      // credentials the CSRF cookie is neither planted by GETs nor echoed by
+      // POSTs, and every state-changing call dies with a 403. SameSite=Lax is
+      // fine here: both origins are the same site (localhost).
+      credentials: "include",
+    };
+
+    // CSRF double-submit for state-changing requests.
+    if (method !== "GET") {
+      const token = readCsrfToken();
+      if (token) reqHeaders[CSRF_HEADER] = token;
+    }
+
+    if (body instanceof FormData) {
+      // Never set Content-Type manually for FormData — the browser adds the
+      // multipart boundary.
+      init.body = body;
+    } else if (typeof body === "string") {
+      reqHeaders["Content-Type"] = "application/json";
+      init.body = body;
+    } else if (body !== undefined) {
+      reqHeaders["Content-Type"] = "application/json";
+      init.body = JSON.stringify(body);
+    }
+
+    try {
+      const res = await fetch(`${API_BASE}/api${path}`, init);
+      clearTimeout(timer);
+      return res;
+    } catch (e) {
+      clearTimeout(timer);
+      if (e instanceof DOMException && e.name === "AbortError") {
+        throw new Error(`The API did not answer within ${Math.round(timeoutMs / 1000)}s.`);
+      }
+      throw new Error("The API is unreachable — is the backend running?");
+    }
   };
 
-  // CSRF double-submit for state-changing requests.
-  if (method !== "GET") {
-    const token = readCsrfToken();
-    if (token) (init.headers as Record<string, string>)[CSRF_HEADER] = token;
-  }
+  let res = await runFetch();
 
-  if (body instanceof FormData) {
-    // Never set Content-Type manually for FormData — the browser adds the
-    // multipart boundary.
-    init.body = body;
-  } else if (typeof body === "string") {
-    (init.headers as Record<string, string>)["Content-Type"] = "application/json";
-    init.body = body;
-  } else if (body !== undefined) {
-    (init.headers as Record<string, string>)["Content-Type"] = "application/json";
-    init.body = JSON.stringify(body);
-  }
-
-  let res: Response;
-  try {
-    res = await fetch(`${API_BASE}/api${path}`, init);
-  } catch (e) {
-    clearTimeout(timer);
-    if (e instanceof DOMException && e.name === "AbortError") {
-      throw new Error(`The API did not answer within ${Math.round(timeoutMs / 1000)}s.`);
+  // Retry once on 403 for state-changing calls after refreshing the CSRF cookie.
+  if (res.status === 403 && method !== "GET") {
+    try {
+      await fetch(`${API_BASE}/api/health`, {
+        method: "GET",
+        headers: { Accept: "application/json" },
+        credentials: "include",
+      });
+      if (readCsrfToken()) {
+        res = await runFetch();
+      }
+    } catch {
+      /* keep the original 403 response */
     }
-    throw new Error("The API is unreachable — is the backend running?");
   }
-  clearTimeout(timer);
 
   if (!res.ok) {
     // Fail-closed: the backend's 422/error payload carries a safe `detail`.

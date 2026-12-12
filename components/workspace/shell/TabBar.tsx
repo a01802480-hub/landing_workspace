@@ -77,7 +77,7 @@ export function TabBar({
       <button
         type="button"
         onClick={onNew}
-        className="btn-ghost shrink-0 !px-3 !py-1 text-xs"
+        className="btn-ghost shrink-0 px-3 py-1 text-xs"
         aria-label="Load a new structure"
       >
         + New

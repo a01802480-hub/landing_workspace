@@ -255,7 +255,7 @@ export const CircularMap = memo(function CircularMap({
           { label: "Zoom out", icon: ZoomOut, fn: () => setView((v) => ({ ...v, scale: Math.max(0.5, v.scale / 1.25) })) },
           { label: "Reset view", icon: RotateCcw, fn: () => setView({ scale: 1, x: 0, y: 0 }) },
         ].map((b) => (
-          <button key={b.label} type="button" onClick={b.fn} aria-label={b.label} className="btn-ghost !p-1.5">
+          <button key={b.label} type="button" onClick={b.fn} aria-label={b.label} className="btn-ghost p-1.5">
             <b.icon className="h-3.5 w-3.5" />
           </button>
         ))}

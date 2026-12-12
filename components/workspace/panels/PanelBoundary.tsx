@@ -56,7 +56,7 @@ export class PanelBoundary extends Component<PanelBoundaryProps, PanelBoundarySt
             This panel crashed, but the rest of the workspace is intact.
             {error.message ? ` Detail: ${error.message.slice(0, 160)}` : ""}
           </p>
-          <button type="button" onClick={this.reset} className="btn-ghost mt-4 !px-4 !py-1.5 text-xs">
+          <button type="button" onClick={this.reset} className="btn-ghost mt-4 px-4 py-1.5 text-xs">
             Retry panel
           </button>
         </div>

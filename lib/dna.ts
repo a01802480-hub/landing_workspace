@@ -12,6 +12,7 @@ export const BASE_COLORS: Record<string, string> = {
   C: "#3d7dd8",
   G: "#e8a33d",
   T: "#d1495b",
+  U: "#c85a32",
   N: "#898781",
 };
 

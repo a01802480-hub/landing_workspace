@@ -280,7 +280,7 @@ export function PaeHeatmap({
         />
         <span className="text-[9px] text-mist/60">high</span>
         <span className="stat-num text-[9px] text-mist/60">max {data.max_pae.toFixed(1)} Å</span>
-        <button type="button" onClick={exportCsv} className="btn-ghost !px-2.5 !py-1 text-[10px]">
+        <button type="button" onClick={exportCsv} className="btn-ghost px-2.5 py-1 text-[10px]">
           CSV
         </button>
       </div>

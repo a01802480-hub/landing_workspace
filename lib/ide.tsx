@@ -1,23 +1,19 @@
 "use client";
 
 /**
- * ide.tsx — the unified IDE's tab state (hash-routed, keep-alive safe).
+ * ide.tsx — unified workspace state (inverted orientation + minimized tool popups).
  *
- * The workspace hub (/workspace) hosts every tool as a lazily-mounted,
- * never-unmounted tab, so toggling Sequence Map ⇄ Workflow Builder is
- * instant and loses no state. The active tab lives in the URL hash
- * (/workspace#dna): browser back/forward, deep links and refreshes all
- * work with zero Next-router involvement (static-export safe — no
- * useSearchParams, no route-level Suspense requirements).
- *
- * The hash is adopted only after hydration (the initial render always
- * shows "overview"), which avoids prerender/hydration divergence under
- * `output: "export"`.
+ * The center canvas ALWAYS stays focused on the user's editable DNA/RNA/Note file.
+ * Heavy tools (Workflow Builder, CRISPR Design, 3D Structure, Variants,
+ * Comparative/MSA, Ligand Docking, Nextflow Pipelines) stay minimized as clean
+ * icon buttons on the far-right rail and open inside a floating interactive
+ * popup (`activePopup`) on demand — never blocking the user from working.
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { WORKSPACE_TOOLS } from "@/lib/tools";
+import { usePersistentState } from "@/lib/persistence";
 
 export type WorkspaceTabId =
+  | "document"
   | "overview"
   | "structure"
   | "dna"
@@ -28,40 +24,75 @@ export type WorkspaceTabId =
   | "comparative"
   | "variants";
 
-/** The tab ids derive from the tool registry — one place to add a tool. */
-const TAB_IDS: WorkspaceTabId[] = [
-  "overview",
-  ...WORKSPACE_TOOLS.map((t) => t.href.split("/").pop() as WorkspaceTabId),
+export type ToolPopupId =
+  | "flows"
+  | "crispr"
+  | "structure"
+  | "variants"
+  | "comparative"
+  | "interactions"
+  | "pipelines";
+
+const POPUP_IDS: ToolPopupId[] = [
+  "flows",
+  "crispr",
+  "structure",
+  "variants",
+  "comparative",
+  "interactions",
+  "pipelines",
 ];
 
+export interface SearchHighlight {
+  start: number;
+  end: number;
+  color?: string;
+}
+
 interface IdeState {
+  /** Legacy tab id (maps document/dna/overview → "document"; tool ids open popups). */
   activeTab: WorkspaceTabId;
   selectTab: (id: WorkspaceTabId) => void;
-  /** DNA + Flow builder rendered side-by-side in a resizable split pane. */
+  /** Currently open floating tool popup (null = minimized, full center canvas free). */
+  activePopup: ToolPopupId | null;
+  openPopup: (id: ToolPopupId) => void;
+  closePopup: () => void;
+  togglePopup: (id: ToolPopupId) => void;
+  /** Left-side collapsible panels (inverted orientation). */
+  showExplorer: boolean;
+  setShowExplorer: (v: boolean | ((prev: boolean) => boolean)) => void;
+  /** Inspector defaults to collapsed so the center file has maximum room. */
+  showInspector: boolean;
+  setShowInspector: (v: boolean | ((prev: boolean) => boolean)) => void;
+  /** Highlight ranges from the top Amino Acid / Motif search bar. */
+  searchHighlights: SearchHighlight[];
+  setSearchHighlights: (ranges: SearchHighlight[]) => void;
+  /** Legacy compatibility fields */
   splitView: boolean;
   setSplitView: (v: boolean | ((prev: boolean) => boolean)) => void;
+  showWorkflow: boolean;
+  setShowWorkflow: (v: boolean | ((prev: boolean) => boolean)) => void;
 }
 
 const IdeContext = createContext<IdeState | null>(null);
 
-/** Read + validate the hash — invalid/absent hashes fall back to overview. */
-function readHash(): WorkspaceTabId {
-  if (typeof window === "undefined") return "overview";
+function readHashPopup(): ToolPopupId | null {
+  if (typeof window === "undefined") return null;
   const raw = window.location.hash.replace(/^#/, "");
-  return (TAB_IDS as string[]).includes(raw) ? (raw as WorkspaceTabId) : "overview";
+  return (POPUP_IDS as string[]).includes(raw) ? (raw as ToolPopupId) : null;
 }
 
+const boolGuard = (v: unknown) => (typeof v === "boolean" ? v : null);
+
 export function IdeProvider({ children }: { children: ReactNode }) {
-  const [activeTab, setActiveTab] = useState<WorkspaceTabId>("overview");
+  const [activePopup, setActivePopup] = useState<ToolPopupId | null>(null);
+  const [showExplorer, setShowExplorer] = usePersistentState<boolean>("pane:explorer:v2", true, boolGuard);
+  const [showInspector, setShowInspector] = usePersistentState<boolean>("pane:inspector:v2", false, boolGuard);
+  const [searchHighlights, setSearchHighlights] = useState<SearchHighlight[]>([]);
   const [splitView, setSplitView] = useState(false);
 
   useEffect(() => {
-    // Adopt the hash after hydration, then track every way it can change:
-    // - `hashchange` fires for location.hash assignment + history traversal
-    // - `popstate` fires for back/forward through pushState entries
-    //   (Next's <Link> hash navigation uses pushState, which fires NOTHING —
-    //   those call sites invoke selectTab directly instead)
-    const sync = () => setActiveTab(readHash());
+    const sync = () => setActivePopup(readHashPopup());
     sync();
     window.addEventListener("hashchange", sync);
     window.addEventListener("popstate", sync);
@@ -71,22 +102,96 @@ export function IdeProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const selectTab = useCallback((id: WorkspaceTabId) => {
-    setActiveTab(id);
+  const openPopup = useCallback((id: ToolPopupId) => {
+    setActivePopup(id);
     if (typeof window !== "undefined" && window.location.hash !== `#${id}`) {
-      window.location.hash = id; // back/forward works; hashchange re-confirms
+      window.location.hash = id;
     }
   }, []);
 
-  // Hidden tabs keep seqviz / React Flow canvases at display:none; a
-  // synthetic resize wakes them when their tab becomes visible again.
-  useEffect(() => {
-    if (typeof window !== "undefined") window.dispatchEvent(new Event("resize"));
-  }, [activeTab]);
+  const closePopup = useCallback(() => {
+    setActivePopup(null);
+    if (typeof window !== "undefined" && window.location.hash) {
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    }
+  }, []);
 
-  const value = useMemo(
-    () => ({ activeTab, selectTab, splitView, setSplitView }),
-    [activeTab, selectTab, splitView],
+  const togglePopup = useCallback(
+    (id: ToolPopupId) => {
+      if (activePopup === id) closePopup();
+      else openPopup(id);
+    },
+    [activePopup, openPopup, closePopup],
+  );
+
+  const selectTab = useCallback(
+    (id: WorkspaceTabId) => {
+      if (id === "document" || id === "dna" || id === "overview") {
+        closePopup();
+        return;
+      }
+      if ((POPUP_IDS as string[]).includes(id)) {
+        openPopup(id as ToolPopupId);
+      }
+    },
+    [openPopup, closePopup],
+  );
+
+  const setShowWorkflow = useCallback(
+    (v: boolean | ((prev: boolean) => boolean)) => {
+      const next = typeof v === "function" ? v(activePopup === "flows") : v;
+      if (next) openPopup("flows");
+      else if (activePopup === "flows") closePopup();
+    },
+    [activePopup, openPopup, closePopup],
+  );
+
+  // Trigger resize so SeqViz / React Flow recalibrate cleanly when panels toggle.
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const id = window.setTimeout(() => window.dispatchEvent(new Event("resize")), 60);
+      return () => window.clearTimeout(id);
+    }
+  }, [activePopup, showExplorer, showInspector]);
+
+  const activeTab: WorkspaceTabId = activePopup ?? "document";
+  const showWorkflow = activePopup === "flows";
+
+  const value = useMemo<IdeState>(
+    () => ({
+      activeTab,
+      selectTab,
+      activePopup,
+      openPopup,
+      closePopup,
+      togglePopup,
+      showExplorer,
+      setShowExplorer,
+      showInspector,
+      setShowInspector,
+      searchHighlights,
+      setSearchHighlights,
+      splitView,
+      setSplitView,
+      showWorkflow,
+      setShowWorkflow,
+    }),
+    [
+      activeTab,
+      selectTab,
+      activePopup,
+      openPopup,
+      closePopup,
+      togglePopup,
+      showExplorer,
+      setShowExplorer,
+      showInspector,
+      setShowInspector,
+      searchHighlights,
+      splitView,
+      showWorkflow,
+      setShowWorkflow,
+    ],
   );
 
   return <IdeContext.Provider value={value}>{children}</IdeContext.Provider>;

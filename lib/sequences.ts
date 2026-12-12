@@ -33,10 +33,14 @@ export interface ViewerFeature {
   color?: string;
 }
 
+export type MoleculeType = "dna" | "rna";
+
 export interface WorkspaceSequence {
   name: string;
   seq: string; // uppercase, no whitespace
   circular: boolean;
+  /** Nucleotide type — DNA (T) or RNA (U). Defaults to DNA when omitted. */
+  moleculeType?: MoleculeType;
   annotations: ViewerAnnotation[];
   features: ViewerFeature[];
   enzymes: { name: string; ranges: { start: number; end: number }[] }[];
@@ -46,6 +50,63 @@ export interface WorkspaceSequence {
   description?: string;
   /** Edit revision — bumped on every sequence edit; the seqviz remount key. */
   revision: number;
+}
+
+/** Infer whether a sequence is DNA or RNA from explicit metadata or U/T bases. */
+export function inferMoleculeType(seq: Pick<WorkspaceSequence, "seq" | "moleculeType">): MoleculeType {
+  if (seq.moleculeType === "rna" || seq.moleculeType === "dna") return seq.moleculeType;
+  const upper = seq.seq.toUpperCase();
+  return upper.includes("U") && !upper.includes("T") ? "rna" : "dna";
+}
+
+/** Convert nucleotide string between DNA (T) and RNA (U). */
+export function convertBases(seq: string, target: MoleculeType): string {
+  const upper = seq.toUpperCase();
+  return target === "rna" ? upper.replace(/T/g, "U") : upper.replace(/U/g, "T");
+}
+
+/** Create a brand-new editable DNA or RNA sequence ready for the workspace. */
+export function createBlankSequence(
+  name: string,
+  moleculeType: MoleculeType,
+  initialSeq?: string,
+  circular = false,
+): WorkspaceSequence {
+  const fallback =
+    moleculeType === "rna"
+      ? "AUGGCCAUGGCGCCCAGAACUGAGAUCAAUAGUACCCGUAUUAACGGGUGA"
+      : "ATGGCCATGGCGCCCAGAACTGAGATCAATAGTACCCGTATTAACGGGTGA";
+  const seq = convertBases((initialSeq ?? fallback).replace(/\s+/g, ""), moleculeType);
+  return {
+    name: name.trim() || (moleculeType === "rna" ? "Untitled RNA" : "Untitled DNA"),
+    seq,
+    circular: moleculeType === "rna" ? false : circular,
+    moleculeType,
+    annotations: [
+      {
+        name: moleculeType === "rna" ? "CDS (mRNA)" : "ORF 1",
+        start: 1,
+        end: Math.min(seq.length, 51),
+        direction: 1,
+        color: annotationColor(0),
+        type: "CDS",
+      },
+    ],
+    features: [
+      {
+        key: `CDS:1:${Math.min(seq.length, 51)}:0`,
+        name: moleculeType === "rna" ? "CDS (mRNA)" : "ORF 1",
+        type: "CDS",
+        start: 1,
+        end: Math.min(seq.length, 51),
+        strand: 1,
+        color: annotationColor(0),
+      },
+    ],
+    enzymes: [],
+    source: "file",
+    revision: 0,
+  };
 }
 
 export interface SequenceSelection {
@@ -369,23 +430,25 @@ export function viewerToRegistry(
 }
 
 const PROTEIN_ALPHABET = new Set("ACDEFGHIKLMNPQRSTVWY*".split(""));
-const DNA_ALPHABET = new Set("ACGT".split(""));
+const NUCLEOTIDE_ALPHABET = new Set("ACGTU".split(""));
 
 /**
- * Classify a workspace sequence as dna/protein/unknown by alphabet
+ * Classify a workspace sequence as dna/rna/protein/unknown by alphabet
  * dominance — a shortcut only (upstream tools still require their own
  * identifiers, e.g. a UniProt accession for variant scanning).
  */
-export function classifySequence(seq: string): "dna" | "protein" | "unknown" {
+export function classifySequence(seq: string): "dna" | "rna" | "protein" | "unknown" {
   const clean = seq.toUpperCase().replace(/[^A-Z]/g, "");
   if (!clean) return "unknown";
   let protein = 0;
-  let dna = 0;
+  let nt = 0;
+  let uCount = 0;
   for (const ch of clean) {
     if (PROTEIN_ALPHABET.has(ch)) protein++;
-    if (DNA_ALPHABET.has(ch)) dna++;
+    if (NUCLEOTIDE_ALPHABET.has(ch)) nt++;
+    if (ch === "U") uCount++;
   }
-  if (protein / clean.length >= 0.95 && protein > dna) return "protein";
-  if (dna / clean.length >= 0.95) return "dna";
+  if (nt / clean.length >= 0.95) return uCount > 0 ? "rna" : "dna";
+  if (protein / clean.length >= 0.95 && protein > nt) return "protein";
   return "unknown";
 }

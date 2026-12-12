@@ -173,7 +173,7 @@ export default function ComparativePage() {
               aria-label="Sequence search query"
               className="glass-panel min-w-0 flex-1 px-3 py-1.5 font-mono text-xs text-frost placeholder:text-mist/40 focus:border-glow-violet/50 focus:outline-none"
             />
-            <button type="submit" disabled={searching} className="btn-primary !px-3 !py-1.5 text-xs disabled:opacity-50">
+            <button type="submit" disabled={searching} className="btn-primary px-3 py-1.5 text-xs disabled:opacity-50">
               {searching ? "Searching…" : "Search"}
             </button>
           </form>
@@ -199,7 +199,7 @@ export default function ComparativePage() {
                     type="button"
                     onClick={() => addEntry(entry)}
                     disabled={selected.some((s) => s.id === entry.accession) || selected.length >= MAX_SELECTED}
-                    className="btn-ghost !px-2.5 !py-1 text-[10px] disabled:opacity-40"
+                    className="btn-ghost px-2.5 py-1 text-[10px] disabled:opacity-40"
                   >
                     {selected.some((s) => s.id === entry.accession) ? "added" : "+ add"}
                   </button>
@@ -228,7 +228,7 @@ export default function ComparativePage() {
               {fastaError}
             </p>
           )}
-          <button type="button" onClick={addFasta} disabled={!fasta.trim()} className="btn-ghost mt-2 !px-3 !py-1.5 text-xs disabled:opacity-40">
+          <button type="button" onClick={addFasta} disabled={!fasta.trim()} className="btn-ghost mt-2 px-3 py-1.5 text-xs disabled:opacity-40">
             Add to selection
           </button>
         </Panel>
@@ -288,7 +288,7 @@ export default function ComparativePage() {
                 type="button"
                 onClick={() => void runPairwise()}
                 disabled={!pairA || !pairB || pairLoading}
-                className="btn-primary !px-3 !py-1.5 text-xs disabled:opacity-40"
+                className="btn-primary px-3 py-1.5 text-xs disabled:opacity-40"
               >
                 {pairLoading ? "Aligning…" : "Align pairwise"}
               </button>
@@ -296,7 +296,7 @@ export default function ComparativePage() {
                 type="button"
                 onClick={runMsa}
                 disabled={selected.length < 2 || msaBusy}
-                className="btn-ghost ml-auto !px-3 !py-1.5 text-xs disabled:opacity-40"
+                className="btn-ghost ml-auto px-3 py-1.5 text-xs disabled:opacity-40"
               >
                 {msaBusy ? "Clustal running…" : "Run MSA (all)"}
               </button>

@@ -224,7 +224,7 @@ export default function VariantsPage() {
               aria-label="Alternate amino acid"
             />
           </Field>
-          <button type="submit" disabled={loading} className="btn-primary !px-5 !py-2 text-sm">
+          <button type="submit" disabled={loading} className="btn-primary px-5 py-2 text-sm">
             {loading ? "Predicting…" : "Predict"}
           </button>
         </form>
@@ -311,10 +311,10 @@ export default function VariantsPage() {
               className="glass-panel w-20 px-3 py-2 font-mono text-sm text-frost placeholder:text-mist/40 focus:border-glow-cyan/50 focus:outline-none"
             />
           </Field>
-          <button type="button" onClick={startScan} disabled={scanBusy} className="btn-primary !px-5 !py-2 text-sm disabled:opacity-50">
+          <button type="button" onClick={startScan} disabled={scanBusy} className="btn-primary px-5 py-2 text-sm disabled:opacity-50">
             {scanBusy ? `Scanning ${total > 0 ? `${Math.round((scanned / Math.max(1, total)) * 100)}%` : "…"}` : "Scan all substitutions"}
           </button>
-          <button type="button" onClick={useWorkspaceProtein} className="btn-ghost !px-4 !py-2 text-sm">
+          <button type="button" onClick={useWorkspaceProtein} className="btn-ghost px-4 py-2 text-sm">
             Use workspace protein
           </button>
         </div>
@@ -335,7 +335,7 @@ export default function VariantsPage() {
                   role="radio"
                   aria-checked={filter === f}
                   onClick={() => setFilter(f)}
-                  className={`chip !py-0.5 text-[10px] transition-colors duration-300 ease-out ${
+                  className={`chip py-0.5 text-[10px] transition-colors duration-300 ease-out ${
                     filter === f ? "border-glow-violet/50 bg-glow-violet/15 text-frost" : "hover:text-frost"
                   }`}
                 >
@@ -389,7 +389,7 @@ export default function VariantsPage() {
                 {detail.position.position}
                 {detail.alt}
               </span>
-              <button type="button" onClick={() => setDetail(null)} className="btn-ghost !px-2.5 !py-1 text-[10px]">
+              <button type="button" onClick={() => setDetail(null)} className="btn-ghost px-2.5 py-1 text-[10px]">
                 close
               </button>
             </div>

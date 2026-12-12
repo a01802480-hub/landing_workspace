@@ -305,7 +305,7 @@ export function LineChart({
       {overlayPaths.length > 0 && (
         <div className="pointer-events-none absolute top-2 right-2 z-10 flex flex-col items-end gap-1">
           {overlayPaths.map((o) => (
-            <span key={o.label} className="chip !bg-white/90 !py-0.5 text-[9px] backdrop-blur-md">
+            <span key={o.label} className="chip !bg-white/90 py-0.5 text-[9px] backdrop-blur-md">
               <span aria-hidden className="h-2 w-2 rounded-full" style={{ background: o.color }} />
               {o.label}
             </span>

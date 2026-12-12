@@ -56,6 +56,7 @@ export function validateSequencePayload(value: unknown): WorkspaceSequence | nul
     name: v.name.slice(0, 120),
     seq: v.seq.toUpperCase(),
     circular: v.circular === true,
+    moleculeType: v.moleculeType === "rna" ? "rna" : v.moleculeType === "dna" ? "dna" : undefined,
     annotations: Array.isArray(v.annotations) ? v.annotations.slice(0, 200) : [],
     features: Array.isArray(v.features) ? v.features.slice(0, 200) : [],
     enzymes: Array.isArray(v.enzymes) ? v.enzymes.slice(0, 50) : [],

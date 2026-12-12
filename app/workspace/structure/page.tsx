@@ -377,7 +377,7 @@ export default function StructurePage() {
                 aria-invalid={formError !== null}
                 className="glass-panel min-w-0 flex-1 px-3 py-1.5 font-mono text-sm text-frost placeholder:text-mist/40 focus:border-glow-violet/50 focus:outline-none"
               />
-              <button type="submit" disabled={loadingIds.has(`${kind}:${ident.trim().toUpperCase()}`)} className="btn-primary !px-4 !py-1.5 text-xs">
+              <button type="submit" disabled={loadingIds.has(`${kind}:${ident.trim().toUpperCase()}`)} className="btn-primary px-4 py-1.5 text-xs">
                 Load
               </button>
             </div>
@@ -608,7 +608,7 @@ function ViewerPanel({
               </span>
               <p className="text-sm font-medium text-frost">Structure failed to load</p>
               <p className="mt-1 max-w-sm text-xs leading-relaxed text-mist/80">{error ?? "Upstream unavailable."}</p>
-              <button type="button" onClick={onRetry} className="btn-ghost mt-4 !px-4 !py-1.5 text-xs">
+              <button type="button" onClick={onRetry} className="btn-ghost mt-4 px-4 py-1.5 text-xs">
                 Retry
               </button>
             </div>
@@ -685,7 +685,7 @@ function MutateCard({
             </option>
           ))}
         </select>
-        <button type="button" onClick={() => onMutate(selectedResi, pick)} className="btn-primary !px-3 !py-1 text-[11px]">
+        <button type="button" onClick={() => onMutate(selectedResi, pick)} className="btn-primary px-3 py-1 text-[11px]">
           Apply
         </button>
       </div>

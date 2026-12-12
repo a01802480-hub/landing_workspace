@@ -44,14 +44,26 @@ const SeqViz = dynamic(
 interface SeqVizViewerProps {
   name: string;
   seq: string;
+  seqType?: "dna" | "rna" | "aa";
   annotations: ViewerAnnotation[];
   enzymes: { name: string; ranges: { start: number; end: number }[] }[];
   viewer: ViewerMode;
   selection: SequenceSelection | null;
+  highlights?: { start: number; end: number; color?: string }[];
   onSelection: (sel: SequenceSelection | null) => void;
 }
 
-export function SeqVizViewer({ name, seq, annotations, enzymes, viewer, selection, onSelection }: SeqVizViewerProps) {
+export function SeqVizViewer({
+  name,
+  seq,
+  seqType = "dna",
+  annotations,
+  enzymes,
+  viewer,
+  selection,
+  highlights,
+  onSelection,
+}: SeqVizViewerProps) {
   return (
     <div className="h-full w-full">
       {/* The canvas sits inside a PanelBoundary at the call site; a thrown
@@ -59,15 +71,16 @@ export function SeqVizViewer({ name, seq, annotations, enzymes, viewer, selectio
       <SeqViz
         name={name}
         seq={seq}
+        seqType={seqType}
         annotations={annotations}
         // Enzyme names as strings — seqviz digests them with its built-in
-        // enzyme database (our registry enzymes are all standard ones; the
-        // classic maps keep the backend-computed, junction-aware ranges).
-        enzymes={enzymes.length ? enzymes.map((e) => e.name) : undefined}
+        // enzyme database (RNA hides restriction enzymes cleanly).
+        enzymes={seqType === "dna" && enzymes.length ? enzymes.map((e) => e.name) : undefined}
         viewer={viewer}
         showIndex
         // seqviz 3.x types mark primers required; empty list = none rendered.
         primers={[]}
+        highlights={highlights}
         selection={
           selection
             ? { start: selection.start, end: selection.end }

@@ -33,7 +33,7 @@ export function WorkflowStepList({ steps }: { steps: PipelineStep[] }) {
           >
             <Icon aria-hidden className={`h-4 w-4 shrink-0 ${meta.className}`} />
             <span className="min-w-0 flex-1 truncate text-frost/90">{step.name}</span>
-            <span className="chip shrink-0 !py-0.5 text-[9px]">
+            <span className="chip shrink-0 py-0.5 text-[9px]">
               <span aria-hidden className="h-1.5 w-1.5 rounded-full" style={{ background: meta.dot }} />
               {meta.label}
             </span>

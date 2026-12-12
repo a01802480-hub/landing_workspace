@@ -168,25 +168,25 @@ export default function FlowsPage() {
   return (
     <div className="flex h-full min-h-0 flex-col">
       {/* ── Compact header ────────────────────────────────────────────── */}
-      <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2">
-        <div>
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 px-4 py-2.5">
+        <div className="min-w-0">
           <h1 className="text-sm font-semibold tracking-tight text-frost">Flow builder</h1>
-          <p className="text-[10px] text-mist/60">
+          <p className="text-[11px] text-mist/70">
             drag nodes from the library · connect inputs → tools → pipelines · run the whole DAG
           </p>
         </div>
-        <div className="ml-auto flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {sequence ? (
-            <span className="chip">
+            <span className="chip whitespace-nowrap">
               <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-[#0ca30c]" />
               {sequence.name} · {sequence.seq.length.toLocaleString()} bp
               {selection ? ` · ${selection.start}–${selection.end}` : ""}
             </span>
           ) : (
-            <span className="chip">no sequence — import one in the DNA workspace</span>
+            <span className="chip whitespace-nowrap">no sequence — select a file in Explorer</span>
           )}
           {running && (
-            <button type="button" onClick={() => setActiveRunId(null)} className="btn-ghost inline-flex items-center gap-1 !px-2.5 !py-1 text-[10px]">
+            <button type="button" onClick={() => setActiveRunId(null)} className="btn-ghost inline-flex items-center gap-1 px-2.5 py-1 text-[11px] whitespace-nowrap">
               <X className="h-3 w-3" /> Clear status
             </button>
           )}
@@ -194,7 +194,7 @@ export default function FlowsPage() {
             type="button"
             onClick={() => void runWorkflow()}
             disabled={running && (runState.runStatus === "running" || runState.runStatus === "queued")}
-            className="btn-primary inline-flex items-center gap-1.5 !px-3 !py-1.5 text-xs disabled:opacity-50"
+            className="btn-primary inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs whitespace-nowrap disabled:opacity-50"
           >
             <Play className="h-3.5 w-3.5" /> Run workflow
           </button>
@@ -227,7 +227,7 @@ export default function FlowsPage() {
       )}
 
       {/* ── Canvas + right rail ───────────────────────────────────────── */}
-      <div className="grid min-h-0 flex-1 grid-cols-[1fr_280px] gap-3 px-4 pb-3">
+      <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 px-4 pb-3 lg:grid-cols-[minmax(0,1fr)_290px]">
         <section className="glass-card min-h-0 overflow-hidden" aria-label="Pipeline canvas">
           <FlowCanvas
             nodes={nodes}
@@ -389,7 +389,7 @@ function Inspector({
               />
             </label>
           ))}
-          <button type="button" onClick={onOpenTarget} className="btn-ghost inline-flex items-center gap-1.5 !px-3 !py-1.5 text-[11px]">
+          <button type="button" onClick={onOpenTarget} className="btn-ghost inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px]">
             Open {toolCatalogEntry(data.tool)?.label} workspace
           </button>
         </>

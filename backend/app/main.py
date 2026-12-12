@@ -38,7 +38,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             for e in exc.errors()
         ]
         return JSONResponse(status_code=422, content={"detail": "Validation failed.", "errors": errors})
-    # CORS first (outermost) so preflight is answered before CSRF enforcement.
+    # Starlette applies `add_middleware` in LIFO order (last added = outermost).
+    # Register inner layers first and CORSMiddleware last so preflights are
+    # answered before CSRF/rate-limiting and 403/413/429 responses still carry
+    # CORS headers.
+    app.add_middleware(CsrfProtectMiddleware)
+    app.add_middleware(RateLimitMiddleware, per_minute=s.rate_limit_per_minute, trust_proxy=s.trust_proxy)
+    app.add_middleware(SecurityHeadersMiddleware)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=s.cors_origin_list,
@@ -51,9 +57,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         # localhost tool, and the origin allowlist still governs read access.
         allow_private_network=True,
     )
-    app.add_middleware(SecurityHeadersMiddleware)
-    app.add_middleware(CsrfProtectMiddleware)
-    app.add_middleware(RateLimitMiddleware, per_minute=s.rate_limit_per_minute, trust_proxy=s.trust_proxy)
 
     for module in (alignment, biophysics, comparative, crispr, dag, dna, ingest, nextflow, structure, variants):
         app.include_router(module.router, prefix="/api")

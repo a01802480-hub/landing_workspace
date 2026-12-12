@@ -459,14 +459,14 @@ export function MsaPanel() {
                 FASTA records — 2 to 50 sequences
               </label>
               <div className="flex flex-wrap items-center gap-2">
-                <button type="button" onClick={loadDemo} disabled={busy} className="btn-ghost !px-3 !py-1.5 text-xs">
+                <button type="button" onClick={loadDemo} disabled={busy} className="btn-ghost px-3 py-1.5 text-xs">
                   Load demo
                 </button>
                 <button
                   type="button"
                   onClick={runFromTextarea}
                   disabled={busy}
-                  className="btn-primary !px-3.5 !py-1.5 text-xs disabled:opacity-50"
+                  className="btn-primary px-3.5 py-1.5 text-xs disabled:opacity-50"
                 >
                   {busy ? "Aligning…" : "Run Clustal Omega"}
                 </button>
@@ -511,7 +511,7 @@ export function MsaPanel() {
             <div className="glass-panel p-4" role="alert">
               <p className="text-sm font-medium text-frost">The alignment did not complete</p>
               <p className="mt-1 max-w-xl text-xs leading-relaxed text-mist/80">{job.detail}</p>
-              <button type="button" onClick={retryOrRun} className="btn-ghost mt-3 !px-4 !py-1.5 text-xs">
+              <button type="button" onClick={retryOrRun} className="btn-ghost mt-3 px-4 py-1.5 text-xs">
                 Retry
               </button>
             </div>

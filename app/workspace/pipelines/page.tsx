@@ -144,7 +144,7 @@ export default function PipelinesPage() {
             bodyClassName="flex flex-col p-3"
             actions={
               payload && ["submitted", "running"].includes(payload.run.status) ? (
-                <button type="button" onClick={cancel} className="btn-ghost inline-flex items-center gap-1.5 !px-3 !py-1 text-xs">
+                <button type="button" onClick={cancel} className="btn-ghost inline-flex items-center gap-1.5 px-3 py-1 text-xs">
                   <Square className="h-3 w-3" /> Cancel
                 </button>
               ) : undefined

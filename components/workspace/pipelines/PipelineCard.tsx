@@ -51,7 +51,7 @@ export function PipelineCard({
             />
           </label>
         ))}
-        <button type="submit" disabled={launching} className="btn-primary mt-2 inline-flex w-fit items-center gap-1.5 !px-4 !py-1.5 text-xs disabled:opacity-50">
+        <button type="submit" disabled={launching} className="btn-primary mt-2 inline-flex w-fit items-center gap-1.5 px-4 py-1.5 text-xs disabled:opacity-50">
           <Play className="h-3.5 w-3.5" /> {launching ? "Launching…" : highlighted ? "Launch prefilled run" : "Launch"}
         </button>
       </form>

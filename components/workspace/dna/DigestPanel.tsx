@@ -78,7 +78,7 @@ export function DigestPanel() {
             type="button"
             onClick={() => toggle(enzyme.name)}
             aria-pressed={selected.has(enzyme.name)}
-            className={`chip !py-0.5 text-[9px] transition-colors duration-300 ease-out ${
+            className={`chip py-0.5 text-[9px] transition-colors duration-300 ease-out ${
               selected.has(enzyme.name) ? "border-glow-violet/50 bg-glow-violet/15 text-frost" : "hover:text-frost"
             }`}
             title={`${enzyme.motif} · cuts at ${enzyme.cut}`}
@@ -114,7 +114,7 @@ export function DigestPanel() {
         type="button"
         onClick={() => void record()}
         disabled={editing}
-        className="btn-primary inline-flex items-center justify-center gap-1.5 !px-3 !py-1.5 text-[11px] disabled:opacity-40"
+        className="btn-primary inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-[11px] disabled:opacity-40"
       >
         <Check className="h-3.5 w-3.5" /> Record digest verification
       </button>

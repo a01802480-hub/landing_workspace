@@ -186,7 +186,7 @@ export function DockingPanel({
             className="glass-panel w-28 px-3 py-2 font-mono text-sm text-frost transition-colors duration-300 ease-out focus:border-glow-violet/50 focus:outline-none"
           />
         </Field>
-        <button type="submit" disabled={loading} className="btn-primary !px-5 !py-2 text-sm">
+        <button type="submit" disabled={loading} className="btn-primary px-5 py-2 text-sm">
           {loading ? "Docking…" : "Dock"}
         </button>
       </form>
@@ -201,7 +201,7 @@ export function DockingPanel({
             <button
               type="button"
               onClick={() => void dock(pdbId, ligand, center)}
-              className="btn-ghost mt-3 !px-4 !py-1.5 text-xs"
+              className="btn-ghost mt-3 px-4 py-1.5 text-xs"
             >
               Retry dock
             </button>

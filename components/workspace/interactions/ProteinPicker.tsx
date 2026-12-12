@@ -49,7 +49,7 @@ export function ProteinPicker({
               onSourceChange(s.id);
               setError(null);
             }}
-            className={`chip !py-0.5 text-[10px] transition-colors duration-300 ease-out ${
+            className={`chip py-0.5 text-[10px] transition-colors duration-300 ease-out ${
               source === s.id ? "border-glow-violet/50 bg-glow-violet/15 text-frost" : "hover:text-frost"
             }`}
           >
