@@ -25,6 +25,8 @@ import {
   Globe,
   Layers,
   Loader2,
+  LogIn,
+  LogOut,
   PanelLeft,
   Plus,
   Scissors,
@@ -39,6 +41,7 @@ import {
   searchAminoAcidsInSequence,
   type SequenceSearchHit,
 } from "@/lib/codon";
+import { useAuth } from "@/lib/auth";
 import { useDagRunsLive } from "@/lib/dagContext";
 import { useIde } from "@/lib/ide";
 import { useProjectTree } from "@/lib/projectTree";
@@ -103,6 +106,7 @@ export function TopSearchBar() {
     setSearchHighlights,
   } = useIde();
   const { runs } = useDagRunsLive();
+  const { user, logout } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
 
@@ -803,6 +807,29 @@ export function TopSearchBar() {
             <span className="hidden lg:inline">CRISPR</span>
           </button>
         </div>
+
+        {user ? (
+          <button
+            type="button"
+            onClick={() => void logout()}
+            title={`${user.name} (${user.email}) — click to sign out`}
+            className="btn-ghost inline-flex shrink-0 items-center gap-1.5 px-2.5 py-1 text-[11px] whitespace-nowrap"
+          >
+            <span className="flex h-4 w-4 items-center justify-center rounded-full bg-glow-violet/20 text-[9px] font-bold text-glow-violet">
+              {user.name.slice(0, 1).toUpperCase()}
+            </span>
+            <LogOut className="h-3 w-3" />
+          </button>
+        ) : (
+          <Link
+            href="/login"
+            title="Sign in or create account"
+            className="btn-ghost inline-flex shrink-0 items-center gap-1 px-2.5 py-1 text-[11px] whitespace-nowrap"
+          >
+            <LogIn className="h-3 w-3" />
+            <span className="hidden sm:inline">Sign in</span>
+          </Link>
+        )}
       </div>
     </header>
   );

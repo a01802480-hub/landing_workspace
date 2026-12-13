@@ -23,11 +23,17 @@ export interface ApiOptions {
 }
 
 /**
- * Base URL for the FastAPI backend. Defaults to the local dev backend so a
- * plain `npm run dev` reaches the API with no env setup; production builds
- * set NEXT_PUBLIC_API_BASE_URL at build time (start-all.bat sets it too).
+ * Base URL for API calls.
+ *
+ * Defaults to "" (same-origin `/api/*`) so the browser NEVER talks directly to
+ * the FastAPI backend or leaks its origin URL:
+ *  - Local dev:  Next.js `rewrites()` proxies `/api/*` → server-only `BACKEND_ORIGIN`
+ *  - Production: Cloudflare Pages Function (`functions/api/[[path]].ts`) proxies
+ *                `/api/*` → private `BACKEND_ORIGIN` with `X-Protheon-Gateway`.
+ *
+ * Leave NEXT_PUBLIC_API_BASE_URL unset in normal deployments.
  */
-export const API_BASE = (process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000").replace(/\/$/, "");
+export const API_BASE = (process.env.NEXT_PUBLIC_API_BASE_URL ?? "").replace(/\/$/, "");
 
 function readCsrfToken(): string {
   try {

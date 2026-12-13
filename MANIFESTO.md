@@ -10,31 +10,43 @@
 
 **Protheon** is a web-based bioinformatics workspace combining 3D protein structure analysis, DNA sequence & plasmid engineering, CRISPR sgRNA design, visual DAG workflow execution, Nextflow pipeline monitoring, protein–ligand biophysics, comparative sequence alignment, and variant pathogenicity assessment.
 
-It is structured as a clean two-tier application:
+It is structured as a three-layer architecture with a **hidden backend** behind a same-origin API proxy (BFF):
 
 ```text
 ┌────────────────────────────── Browser / Frontend ──────────────────────────────┐
 │  Next.js 16 (App Router, static export → out/) · React 19 · TypeScript 5       │
 │  Tailwind CSS v4 · Zod · 3Dmol · React Three Fiber / Three.js · SeqViz         │
 │  @teselagen/bio-parsers · @xyflow/react · GSAP                                 │
-│  Shared state: WorkspaceProvider · ProjectTreeProvider · IdeProvider · DagRuns │
-│  API client: lib/api.ts (CSRF bootstrap + Zod validation gate)                 │
-│  Env: NEXT_PUBLIC_API_BASE_URL (default http://localhost:8000)                 │
+│  Shared state: AuthProvider · WorkspaceProvider · ProjectTreeProvider          │
+│                IdeProvider · DagRunsProvider                                   │
+│  API client: lib/api.ts (same-origin `/api/*`, CSRF bootstrap, Zod gate)       │
+│  Zero backend hostnames or secrets in the client bundle                        │
 └───────────────────────────────────────┬────────────────────────────────────────┘
-                                        │ HTTPS / HTTP + Cookies + SSE
+                                        │ Same-origin HTTPS (`/api/*`) + HttpOnly Cookies + SSE
                                         ▼
-┌────────────────────────────── FastAPI Backend (:8000) ─────────────────────────┐
+┌───────────────────── Same-Origin API Proxy / Edge BFF ─────────────────────────┐
+│  Local Dev:  next.config.mjs server-side rewrite (`/api/:path*` → BACKEND_ORIGIN) │
+│  Production: Cloudflare Pages Function (`functions/api/[[path]].ts`)           │
+│    • Forwards `/api/*` to server-only `env.BACKEND_ORIGIN` (private tunnel/VPC)│
+│    • Strips client-spoofed forwarding & gateway headers                        │
+│    • Injects trusted `X-Protheon-Gateway: <GATEWAY_SHARED_SECRET>` & client IP │
+│    • Preserves SSE streams, multipart uploads & OAuth 302 redirects            │
+└───────────────────────────────────────┬────────────────────────────────────────┘
+                                        │ Private Loopback / Cloudflare Tunnel / VPC
+                                        ▼
+┌───────────────────── Hidden FastAPI Backend (127.0.0.1:8000) ──────────────────┐
 │  Middleware (outer → inner):                                                   │
-│    CORSMiddleware → SecurityHeadersMiddleware → RateLimitMiddleware            │
-│    → CsrfProtectMiddleware                                                     │
-│  Routers (/api/*):                                                             │
-│    health · structure · dna · crispr · dag · nextflow · biophysics             │
+│    CORSMiddleware → GatewaySecretMiddleware → SecurityHeadersMiddleware        │
+│    → RateLimitMiddleware → CsrfProtectMiddleware                               │
+│  Routers (/api/*, 43 endpoints; OpenAPI docs disabled in production):          │
+│    health · auth · structure · dna · crispr · dag · nextflow · biophysics      │
 │    comparative · alignment · variants · ingest                                 │
+│  Auth store: SQLite (`backend/data/protheon_auth.db`, gitignored; Postgres-ready) │
 │  Upstream public services (keyless by default, 24 h TTL cached):               │
 │    UniProtKB · RCSB PDB · AlphaFold DB · AlphaMissense · Ensembl/VEP           │
 │    InterPro · NCBI Entrez · EBI Clustal Omega                                  │
 │  Optional server-only integrations (backend/.env):                             │
-│    Nextflow Tower · CHOPCHOP · CRISPR-P · Entrez/Ensembl API keys              │
+│    Google OAuth 2.0 · Nextflow Tower · CHOPCHOP · CRISPR-P · Entrez/Ensembl    │
 └────────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -56,8 +68,9 @@ It is structured as a clean two-tier application:
 ```text
 landing_workspace/
 ├── app/                              # Next.js 16 App Router pages
-│   ├── layout.tsx                    # Root layout, metadata, BackgroundField, AppBoundary
-│   ├── page.tsx                      # Landing page (Hero, PipelineBand, ToolGrid, SequenceDeck, Footer)
+│   ├── layout.tsx                    # Root layout, metadata, AuthProvider, BackgroundField, AppBoundary
+│   ├── page.tsx                      # Landing page (LandingNav, Hero, WorkspaceShowcase, ToolGrid, PipelineBand, DocumentationSection, PricingSection, Footer)
+│   ├── login/page.tsx                # Sign in / Create account (email+password + Google OAuth 2.0 PKCE)
 │   ├── globals.css                   # Tailwind v4 @theme tokens & clinical styles
 │   └── workspace/
 │       ├── layout.tsx                # Unified inverted shell (TopSearchBar, Left Explorer & Inspector, Center Doc, Far-Right Tool Rail + ToolPopupHost)
@@ -70,18 +83,20 @@ landing_workspace/
 │       ├── interactions/page.tsx     # Empirical ligand docking & solvent denaturation + 3D unfolding
 │       ├── comparative/page.tsx      # On-demand UniProt search, FASTA input, pairwise NW & Clustal Omega MSA
 │       └── variants/page.tsx         # Single-variant impact + bulk window variant scanner
+├── functions/
+│   └── api/[[path]].ts               # Cloudflare Pages Function Edge BFF proxy (hides BACKEND_ORIGIN & injects X-Protheon-Gateway)
 ├── components/
 │   ├── AppBoundary.tsx               # Root React error boundary
 │   ├── antigravity/                  # Motion & card primitives (FloatIn, GlassCard, IsometricTilt, Parallax)
 │   ├── bits/                         # Backdrop visuals (Aurora, DotField, ClinicalBackdrop)
-│   ├── landing/                      # Landing page sections (Hero, PipelineBand, ToolGrid, SequenceDeck, Footer)
+│   ├── landing/                      # LandingNav, Hero, WorkspaceShowcase, ToolGrid, PipelineBand, DocumentationSection, PricingSection, Footer
 │   ├── three/                        # 3D viewers (HeroScene, MolViewer [3Dmol], ProteinViewer [R3F])
 │   ├── flows/                        # FlowCanvas & RunMonitor
 │   └── workspace/
 │       ├── charts/                   # LineChart, PaeHeatmap, PlddtChart, WritheChart
 │       ├── comparative/              # AlignmentViewer, MsaPanel, alignmentStyle
 │       ├── crispr/                   # CrisprGateWizard, CrisprToolSwitcher, OffTargetList, PamTrack, SgRnaTable
-│       ├── dna/                      # SeqVizViewer (DNA/RNA), LinearMap, CircularMap, SequenceEditor,
+│       ├── dna/                      # SeqVizViewer (DNA/RNA), LinearMap, CircularMap, SequenceEditor, SelectionEditPopup,
 │       │                             # PlasmidBuilder, DigestPanel, GelSimulation, FeatureTable, HistoryPanel, SequenceProperties
 │       ├── document/                 # UnifiedDocumentCanvas (Google Docs + Benchling editable DNA/RNA file + live embedded blocks)
 │       ├── interactions/             # DockingPanel, SolventPanel, UnfoldingViewer, ProteinPicker
@@ -89,11 +104,12 @@ landing_workspace/
 │       ├── pipelines/                # PipelineCard, PipelineLogViewer, WorkflowStepList
 │       ├── sequence/                 # SequenceTrack, PlddtStrip, PlddtLegend
 │       ├── shell/                    # TopSearchBar, ProjectExplorerColumn, RightInspectorColumn, RightToolBar, ToolPopupHost,
-│       │                             # TabBar, SplitPane, ToolScroll, HealthChip, StatusDot
+│       │                             # TabBar, SplitPane, ToolScroll, StatusDot
 │       ├── tracks/                   # FeatureTrack
 │       └── variants/                 # ConsensusMeter, VariantCards
 ├── lib/
-│   ├── api.ts                        # CSRF-bootstrapping fetch client (`apiRaw`, `apiValidated`)
+│   ├── api.ts                        # Same-origin `/api/*` CSRF-bootstrapping fetch client (`apiRaw`, `apiValidated`)
+│   ├── auth.tsx                      # AuthProvider (HttpOnly session check, login, register, logout, Google OAuth)
 │   ├── validation.ts                 # Zod runtime schemas for API payloads
 │   ├── types.ts                      # Shared domain TypeScript interfaces
 │   ├── workspaceStore.tsx            # Shared active DNA/RNA sequence, selection, edit history & resource registry
@@ -110,27 +126,27 @@ landing_workspace/
 │   └── export.ts / format.ts / geometry.ts / gsap.ts / motion.ts
 ├── backend/
 │   ├── app/
-│   │   ├── main.py                   # FastAPI factory, middleware stack, fail-closed 422 handler, /api/health
-│   │   ├── config.py                 # pydantic-settings Settings (loads backend/.env)
-│   │   ├── security.py               # SecurityHeadersMiddleware, CsrfProtectMiddleware, RateLimitMiddleware
+│   │   ├── main.py                   # FastAPI factory, middleware stack, prod OpenAPI hiding, fail-closed 422 handler, /api/health
+│   │   ├── config.py                 # pydantic-settings Settings (loads backend/.env, prod fail-closed checks)
+│   │   ├── security.py               # GatewaySecretMiddleware, SecurityHeadersMiddleware, CsrfProtectMiddleware, RateLimitMiddleware, AuthBruteForceGuard
 │   │   ├── cache.py                  # Thread-safe in-memory TTL cache
 │   │   ├── parsers.py                # Strict fail-closed FASTA, PDB & GenBank parsers
 │   │   ├── align.py                  # Bounded-memory pure-Python Needleman–Wunsch pairwise aligner
 │   │   ├── enzymes.py                # Restriction enzyme catalog, circular-aware site scanner & digest math
 │   │   ├── writhe.py                 # Gauss-integral backbone writhe & local writhe calculator
-│   │   ├── routes/                   # alignment, biophysics, comparative, crispr, dag, dna, ingest, nextflow, schemas, structure, variants
-│   │   └── services/                 # alphafold, alphamissense, biophysics, clustal, crispr, dag, ensembl, entrez, interpro, nextflow, uniprot, variantscan, vep
-│   ├── tests/                        # Offline pytest suite (security, parsers, alphafold, biophysics, comparative, crispr, dag, dna, msa, structure, variants)
+│   │   ├── routes/                   # alignment, auth, biophysics, comparative, crispr, dag, dna, ingest, nextflow, schemas, structure, variants
+│   │   └── services/                 # alphafold, alphamissense, auth, biophysics, clustal, crispr, dag, ensembl, entrez, interpro, nextflow, uniprot, variantscan, vep
+│   ├── tests/                        # Offline pytest suite (256 tests: auth, security, parsers, alphafold, biophysics, comparative, crispr, dag, dna, msa, structure, variants)
 │   ├── Dockerfile                    # Python 3.12-slim container image
 │   ├── requirements.txt              # Production Python pins
 │   └── requirements-dev.txt          # Production + pytest pins
-├── start-all.bat / start-all.sh      # One-step launchers for backend (:8000) + frontend (:3000)
-├── run.bat                           # Backend-only Windows launcher
+├── start-all.bat / start-all.sh      # Loopback-only hidden backend (`127.0.0.1:8000`) + frontend proxy (`:3000`)
+├── run.bat                           # Loopback-only backend Windows launcher (`127.0.0.1:8000`)
 ├── package.json                      # Frontend dependencies & build/deploy scripts
-├── next.config.mjs                   # Static export (`output: "export"`) + 3dmol transpilation
+├── next.config.mjs                   # Phase-aware: dev `/api/:path*` proxy (`next dev`) & static export (`next build`)
 ├── tsconfig.json / postcss.config.mjs / next-env.d.ts
 ├── AGENTS.md                         # Next.js 16 agent notice (auto-maintained by `next dev`)
-└── MANIFESTO.md                      # This document
+└── MANIFESTO.md                      # This document (private LAUNCH_GUIDE.md is gitignored)
 ```
 
 ---
@@ -139,16 +155,17 @@ landing_workspace/
 
 Protheon's `/workspace` puts the active editable file front-and-center with an unobstructed Google Docs + VS Code + Benchling layout and minimized on-demand tool popups:
 
-1. **Top Unified Search & Command Bar (`TopSearchBar.tsx`)** — Active editable file title + DNA/RNA badge, `+ New file` button, `HealthChip`, panel/popup toggles (`Explorer`, `Inspector`, `Workflow`, `CRISPR`), and a live 4-mode bio-search dropdown (Amino Acids & Motifs 6-frame scan, NIH GenBank, UniProt & InterPro domains, RCSB PDB / AlphaFold).
+1. **Top Unified Search & Command Bar (`TopSearchBar.tsx`)** — Active editable file title + DNA/RNA badge, `+ New file` button, panel/popup toggles (`Explorer`, `Inspector`, `Workflow`, `CRISPR`), account sign-in/sign-out menu (`AuthProvider`), and a live 4-mode bio-search dropdown (Amino Acids & Motifs 6-frame scan, NIH GenBank, UniProt & InterPro domains, RCSB PDB / AlphaFold).
 2. **Far-Left — VS Code Project Explorer (`ProjectExplorerColumn.tsx`)** — Multi-project switcher, arbitrarily nested folders, creation of DNA/RNA/Note/Folder/Annotation items, drag-and-drop reorganization & `.gb/.dna/.fa/.csv` import, and expandable sequence annotations under each DNA/RNA file.
 3. **Left (Collapsible, closed by default) — Sequence Properties & Tools Inspector (`RightInspectorColumn.tsx`)** — `SequenceProperties` (DNA/RNA aware, length, GC%, Tm, selection → CRISPR) and tabbed `Editor | History | Plasmid | Digest` tools, tucked away until toggled so the center stays wide open.
-4. **Center — Wide-Open Unified Editable File (`UnifiedDocumentCanvas.tsx`)** — Active DNA/RNA/Note/Dataframe file front and center: 1-click DNA ↔ RNA transcription (`T ↔ U`), Linear/Circular topology, SeqViz/Classic/Direct Base Setup views, live +1 translation strip, inline notes, and optional embedded blocks.
+4. **Center — Wide-Open Unified Editable File (`UnifiedDocumentCanvas.tsx` + `SelectionEditPopup.tsx`)** — Active DNA/RNA/Note/Dataframe file front and center: 1-click DNA ↔ RNA transcription (`T ↔ U`), Linear/Circular topology, SeqViz/Classic/Direct Base Setup views, live +1 translation strip, inline notes, optional embedded blocks, and a universal inline Selection & Edit popup that opens on any map or Direct Base selection showing exact `from → to` coordinates, live edit deltas (`edited positions`), and instant replace/insert/delete/reverse-complement/annotate/CRISPR actions.
 5. **Far-Right — Minimized Tool Rail & Floating Popup Host (`RightToolBar.tsx` + `ToolPopupHost.tsx`)** — Compact icon rail keeping **Workflow Builder**, **CRISPR Design**, **3D Structure**, **Variant Impact**, **Comparative & MSA**, **Ligand Docking**, and **Nextflow Pipelines** minimized as single buttons (plus a `+` launcher popover opening to the left of the rail). Clicking any button opens a keep-alive floating popup window with all designs and functions intact; minimizing preserves state and active DAG runs.
 
 ### Shared Client State
 
 | Provider / Store | File | Responsibility |
 |---|---|---|
+| `AuthProvider` | `lib/auth.tsx` | Authenticated user session (`HttpOnly` cookie), email/password login/register, Google OAuth redirect & logout revocation. |
 | `WorkspaceProvider` | `lib/workspaceStore.tsx` | Active DNA/RNA sequence, molecule conversion, selection range, SHA-256 edit history & resource registry. |
 | `ProjectTreeProvider` | `lib/projectTree.tsx` | Projects, nested folders, files, embedded document blocks & bidirectional sync with `WorkspaceProvider`. |
 | `IdeProvider` | `lib/ide.tsx` | Active center view (`document` or full-screen tool), right-column visibility toggles & top-search map highlights. |
@@ -192,11 +209,18 @@ Protheon's `/workspace` puts the active editable file front-and-center with an u
 
 ## 4. Backend API Reference
 
-All routes are mounted under `/api` in `backend/app/main.py`. Interactive OpenAPI documentation is served at `GET /api/docs` and `GET /api/openapi.json`.
+All 43 routes are mounted under `/api` in `backend/app/main.py` and accessed by the browser strictly via same-origin `/api/*` through the Edge/Dev proxy. Interactive OpenAPI documentation is served at `GET /api/docs` and `GET /api/openapi.json` in development and automatically disabled (`404`) when `ENVIRONMENT=production`.
 
 | Group | Method | Endpoint | Purpose | Primary Frontend Caller |
 |---|---|---|---|---|
-| **Health** | `GET` | `/api/health` | Service availability booleans (never secrets) & CSRF cookie bootstrap | `HealthChip.tsx`, `lib/api.ts` |
+| **Health** | `GET` | `/api/health` | Service availability booleans (never secrets) & CSRF cookie bootstrap | `lib/api.ts` |
+| **Auth** | `GET` | `/api/auth/config` | Enabled sign-in methods (`password`, `google`) & session capabilities | `lib/auth.tsx`, `app/login/page.tsx` |
+| | `POST` | `/api/auth/register` | Create email/password account (`scrypt` hash, brute-force protected, sets `HttpOnly` session cookie) | `lib/auth.tsx` |
+| | `POST` | `/api/auth/login` | Authenticate email/password with constant-time compare & lockout guard | `lib/auth.tsx` |
+| | `POST` | `/api/auth/logout` | Revoke active server-side session & clear `protheon_session` cookie | `lib/auth.tsx` |
+| | `GET` | `/api/auth/me` | Return current authenticated user (`401` if unauthenticated or revoked) | `lib/auth.tsx` |
+| | `GET` | `/api/auth/google/start` | Redirect to Google OAuth 2.0 with `HttpOnly` `state` cookie & PKCE `S256` challenge | `lib/auth.tsx` |
+| | `GET` | `/api/auth/google/callback` | Verify `state` + PKCE verifier, exchange code for verified Google identity & mint session | Google OAuth redirect |
 | **Structure** | `GET` | `/api/structure/catalog` | Curated structure catalog (`1X9N` LIG1, `8RUC` RuBisCO) | `structure/page.tsx`, `OverviewTab.tsx` |
 | | `GET` | `/api/structure/rcsb/{pdb_id}` | Parsed Cα trace, active sites, metals, secondary structure & writhe | `structure/page.tsx` |
 | | `GET` | `/api/structure/alphafold/{uniprot}` | AlphaFold Cα trace (`?full=true` optional), metadata, `residues_full` & `pae_available` | `structure/page.tsx`, `variants/page.tsx` |
@@ -242,9 +266,16 @@ All routes are mounted under `/api` in `backend/app/main.py`. Interactive OpenAP
 Starlette applies `app.add_middleware()` in LIFO order (last registered = outermost). The active execution order for every incoming request is:
 
 1. **`CORSMiddleware` (outermost)** — Enforces `CORS_ORIGINS` allowlist (`allow_credentials=True`, `allow_private_network=True`, headers `Content-Type`, `X-CSRF-Token`). Answers `OPTIONS` preflights directly and guarantees CORS headers are attached even to 403/413/429 error responses.
-2. **`SecurityHeadersMiddleware`** — Enforces a 5 MB `Content-Length` body cap (HTTP 413) and attaches `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Cache-Control: no-store`, and strict `Content-Security-Policy` (`default-src 'none'` on API endpoints; Swagger CDN policy only on `/api/docs` and `/api/redoc`).
-3. **`RateLimitMiddleware`** — Per-client-IP sliding-window rate limiter on `/api/*` (default `120` requests/minute; respects `X-Forwarded-For` only when `TRUST_PROXY=true`).
-4. **`CsrfProtectMiddleware`** — Double-submit cookie protection (`protheon_csrf`, `SameSite=Lax`, `httponly=False`, 24 h max-age). Safe methods (`GET`, `HEAD`, `OPTIONS`) mint the cookie if absent; mutating methods require an exact constant-time match (`hmac.compare_digest`) in `X-CSRF-Token`. On the frontend, `lib/api.ts` automatically bootstraps the cookie via `GET /api/health` before a mutating request when missing and retries once on a 403 mismatch.
+2. **`GatewaySecretMiddleware`** — When `GATEWAY_SHARED_SECRET` is configured (and mandatory at startup when `REQUIRE_GATEWAY_SECRET=true`), verifies the `X-Protheon-Gateway` header via `hmac.compare_digest` on every `/api/*` request so direct hits bypassing the Cloudflare Pages Function / edge proxy fail closed with HTTP 403.
+3. **`SecurityHeadersMiddleware`** — Enforces a 5 MB `Content-Length` body cap (HTTP 413) and attaches `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Permissions-Policy`, `Cache-Control: no-store`, `Strict-Transport-Security` (when `ENVIRONMENT=production`), and strict `Content-Security-Policy` (`default-src 'none'` on API endpoints; Swagger CDN policy only on `/api/docs` and `/api/redoc` in dev).
+4. **`RateLimitMiddleware`** — Per-client-IP sliding-window rate limiter on `/api/*` (default `120` requests/minute; respects `X-Forwarded-For` only when `TRUST_PROXY=true`). Authentication endpoints additionally enforce `AuthBruteForceGuard` (sliding-window lockout per IP + email).
+5. **`CsrfProtectMiddleware`** — Double-submit cookie protection (`protheon_csrf`, `SameSite=Lax`, `httponly=False`, `secure=True` in production, 24 h max-age). Safe methods (`GET`, `HEAD`, `OPTIONS`) mint the cookie if absent; mutating methods require an exact constant-time match (`hmac.compare_digest`) in `X-CSRF-Token`. On the frontend, `lib/api.ts` automatically bootstraps the cookie via `GET /api/health` before a mutating request when missing and retries once on a 403 mismatch.
+
+### Authentication & Identity (`backend/app/services/auth.py` & `routes/auth.py`)
+
+- **Password storage:** Standard-library `hashlib.scrypt` (`N=16384, r=8, p=1`, unique 16-byte random salt per user), verified with constant-time comparison and generic invalid-credential responses (no account enumeration).
+- **Sessions:** Cryptographically random tokens signed with HMAC-SHA256 (`AUTH_SECRET_KEY`), stored hashed in SQLite (`backend/data/protheon_auth.db`, gitignored) with server-side revocation on logout and delivered exclusively in `HttpOnly; SameSite=Lax` (`Secure` in production) cookies — never `localStorage`.
+- **Google OAuth 2.0:** Authorization Code flow with PKCE (`S256`) and a 10-minute `HttpOnly` signed `protheon_oauth_state` cookie; requires `email_verified: true`.
 
 ### Input Validation & Upstream Safety
 
@@ -254,18 +285,29 @@ Starlette applies `app.add_middleware()` in LIFO order (last registered = outerm
 
 ### Environment Variables & Secrets Policy
 
-> **Rule**: Anything prefixed `NEXT_PUBLIC_` is compiled into the browser JavaScript bundle. **Never place secrets in `NEXT_PUBLIC_*` variables.** All API keys and tokens live exclusively in `backend/.env` (gitignored).
+> **Rule**: Anything prefixed `NEXT_PUBLIC_` is compiled into the browser JavaScript bundle. **Never place secrets OR private backend URLs in `NEXT_PUBLIC_*` variables.** The frontend uses same-origin `/api/*` by default (`API_BASE = ""`), keeping the backend origin strictly server-side (`BACKEND_ORIGIN`).
 
-#### Frontend Environment
+#### Frontend & Edge Proxy Environment (Server-Only — Never Exposed to Browser)
 
-| Variable | Default | Purpose |
-|---|---|---|
-| `NEXT_PUBLIC_API_BASE_URL` | `http://localhost:8000` | Base URL of the FastAPI backend (public URL, not a secret). |
+| Variable | Where Set | Default | Purpose |
+|---|---|---|---|
+| `BACKEND_ORIGIN` | Dev shell / Cloudflare Pages **encrypted secret** | `http://127.0.0.1:8000` (dev only; required in prod) | Hidden FastAPI origin targeted by `next.config.mjs` (dev) and `functions/api/[[path]].ts` (prod). |
+| `GATEWAY_SHARED_SECRET` | `.dev.vars` / Cloudflare Pages **encrypted secret** | *unset* in dev (required in prod) | Shared secret injected as `X-Protheon-Gateway` by `functions/api/[[path]].ts`. |
+| `NEXT_PUBLIC_API_BASE_URL` | *Leave unset* | `""` (same-origin `/api/*`) | Optional override only for non-proxied deployments; leave unset so no backend URL ships in JS. |
 
 #### Backend Environment (`backend/.env`, loaded by `backend/app/config.py`)
 
 | Variable | Default / Required | Purpose |
 |---|---|---|
+| `ENVIRONMENT` | `development` | Set `production` in live deploys: enforces `AUTH_SECRET_KEY` ≥ 32 chars, `Secure` cookies, HSTS, and disables `/api/docs` + `/api/openapi.json`. |
+| `AUTH_SECRET_KEY` | dev fallback (**required ≥32 chars in prod**, **secret**) | HMAC signing secret for `protheon_session` and `protheon_oauth_state` cookies. |
+| `GATEWAY_SHARED_SECRET` | *unset* (**required ≥32 chars when `REQUIRE_GATEWAY_SECRET=true`**, **secret**) | Shared secret verified on every `/api/*` request via `X-Protheon-Gateway`. |
+| `REQUIRE_GATEWAY_SECRET` | `false` (set `true` in prod) | Fails closed at startup if `GATEWAY_SHARED_SECRET` is missing or too short. |
+| `AUTH_DB_PATH` | `backend/data/protheon_auth.db` | Local SQLite auth store path (gitignored). |
+| `SESSION_TTL_HOURS` | `168` (7 days) | Signed `HttpOnly` session cookie lifetime. |
+| `FRONTEND_BASE_URL` | `http://localhost:3000` | Public frontend URL used for OAuth post-login redirects. |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | *unset* (optional, **secret**) | Enables "Continue with Google" OAuth 2.0 + PKCE login. |
+| `GOOGLE_REDIRECT_URI` | `http://localhost:3000/api/auth/google/callback` | Same-origin OAuth callback URL routed through the frontend/edge API proxy. |
 | `UNIPROT_BASE_URL` | `https://rest.uniprot.org` | UniProtKB REST base URL |
 | `ENSEMBL_BASE_URL` | `https://rest.ensembl.org` | Ensembl REST base URL |
 | `INTERPRO_BASE_URL` | `https://www.ebi.ac.uk/interpro/api` | InterPro API base URL |
@@ -285,7 +327,7 @@ Starlette applies `app.add_middleware()` in LIFO order (last registered = outerm
 | `RATE_LIMIT_PER_MINUTE` | `120` | Per-IP `/api/*` rate limit |
 | `REQUEST_TIMEOUT_S` / `ENSEMBL_TIMEOUT_S` / `VARIANT_TIMEOUT_S` / `ALPHAFOLD_TIMEOUT_S` | `25` / `120` / `180` / `120` | Per-service upstream HTTP timeouts (seconds) |
 | `PAE_MAX_RESIDUES` / `PAE_DISPLAY_SIZE` | `3000` / `200` | PAE validation ceiling & heatmap pooling size |
-| `TRUST_PROXY` | `false` | Set `true` only behind a trusted reverse proxy setting `X-Forwarded-For` |
+| `TRUST_PROXY` | `false` | Set `true` behind the Cloudflare Pages Function / reverse proxy so rate limiting reads the true client IP |
 
 ---
 
@@ -296,28 +338,28 @@ Starlette applies `app.add_middleware()` in LIFO order (last registered = outerm
 - **Node.js 20+** and **npm**
 - **Python 3.12+** (tested through 3.14) with `pip`
 
-### Quick Start (Local Development)
+### Quick Start (Local Development — Hidden Loopback Proxy)
 
-- **Windows**: Double-click or run `start-all.bat` (starts backend on `:8000` and Next.js dev server on `:3000`). Use `run.bat` for backend-only.
+- **Windows**: Double-click or run `start-all.bat` (binds FastAPI strictly to `127.0.0.1:8000` and starts Next.js on `:3000`, which proxies `/api/*` server-side to `BACKEND_ORIGIN=http://127.0.0.1:8000`). Use `run.bat` for loopback backend-only.
 - **macOS / Linux**: Run `./start-all.sh`.
 
 #### Manual Startup
 
 ```bash
-# Terminal 1 — Backend API (:8000)
+# Terminal 1 — Hidden Loopback Backend API (127.0.0.1:8000)
 cd backend
 pip install -r requirements.txt
-python -m uvicorn app.main:app --reload --port 8000
+python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 
-# Terminal 2 — Frontend Workspace (:3000)
+# Terminal 2 — Frontend Workspace + Dev API Proxy (:3000)
 npm install
-npm run dev
+BACKEND_ORIGIN=http://127.0.0.1:8000 npm run dev
 ```
 
-Verify:
-- Frontend: `http://localhost:3000` (Workspace IDE: `http://localhost:3000/workspace`)
-- Backend health: `http://localhost:8000/api/health`
-- OpenAPI docs: `http://localhost:8000/api/docs`
+Verify (everything goes through `:3000` — the browser never contacts `:8000` directly):
+- Frontend: `http://localhost:3000` (Workspace IDE: `http://localhost:3000/workspace`, Login: `http://localhost:3000/login`)
+- Proxied API health: `http://localhost:3000/api/health`
+- Proxied OpenAPI docs (dev only): `http://localhost:3000/api/docs`
 
 ### Verification & Testing
 
@@ -325,27 +367,35 @@ Verify:
 # TypeScript type check
 npx tsc --noEmit
 
-# Production static build (outputs static bundle to out/)
+# Production static build (outputs static bundle to out/ with zero backend URLs)
 npm run build
 
-# Backend offline test suite (security, parsers, routes, services)
+# Backend offline test suite (256 tests: auth, security, parsers, routes, services)
 cd backend
 pip install -r requirements-dev.txt
 python -m pytest tests -q
 ```
 
-### Production Deployment
+### Production Deployment (Hidden Backend Architecture)
 
-1. **Frontend (Cloudflare Pages — Static Export)**:
-   - `next.config.mjs` sets `output: "export"`, emitting a pure static site to `out/`.
-   - Set `NEXT_PUBLIC_API_BASE_URL` to your deployed FastAPI origin at build time.
-   - Build & deploy:
+1. **Frontend + Edge BFF Proxy (Cloudflare Pages)**:
+   - `next.config.mjs` automatically uses `output: "export"` during `next build`, emitting a pure static site to `out/` with **no** `NEXT_PUBLIC_API_BASE_URL` baked in.
+   - `functions/api/[[path]].ts` deploys automatically alongside `out/` as a Cloudflare Pages Function that proxies `/api/*` to `env.BACKEND_ORIGIN` and injects `X-Protheon-Gateway: <env.GATEWAY_SHARED_SECRET>`.
+   - Configure **encrypted Cloudflare Pages secrets** (not public env vars):
+     - `BACKEND_ORIGIN` — private FastAPI origin URL (e.g., private Cloudflare Tunnel hostname)
+     - `GATEWAY_SHARED_SECRET` — ≥32-char random secret matching the backend
+   - Build & deploy (or preview edge proxy locally with a gitignored `.dev.vars` file):
      ```bash
      npm run deploy          # runs: next build && wrangler pages deploy out
-     # or preview locally:
+     # or test edge function locally (.dev.vars holds BACKEND_ORIGIN & GATEWAY_SHARED_SECRET):
      npm run pages:preview   # runs: next build && wrangler pages dev out
      ```
-2. **Backend (Container / Python ASGI Host)**:
-   - Build and run `backend/Dockerfile` (exposes port `8000`, runs `uvicorn app.main:app --host 0.0.0.0 --port 8000`).
-   - Provide `CORS_ORIGINS` containing your production Cloudflare Pages origin, set `TRUST_PROXY=true` if behind a reverse proxy, and inject any optional keys via environment variables (never baked into the image).
-   - *Note*: `CsrfProtectMiddleware` sets `secure=False` for HTTP localhost; behind HTTPS in production, serve over TLS and enable `secure=True` on the CSRF cookie (and use a shared store such as Redis if scaling beyond a single Uvicorn worker for rate limiting, job state, and caches).
+2. **Private Backend (Container / Python ASGI Host behind Cloudflare Tunnel or VPC)**:
+   - Build and run `backend/Dockerfile` without exposing port `8000` publicly (route via `cloudflared` tunnel or private VPC).
+   - Required production environment variables:
+     - `ENVIRONMENT=production` (enforces `AUTH_SECRET_KEY` ≥ 32 chars, `Secure` cookies, HSTS, and disables `/api/docs` + `/api/openapi.json`)
+     - `REQUIRE_GATEWAY_SECRET=true` and `GATEWAY_SHARED_SECRET=<matching secret>` (blocks any direct hit bypassing Cloudflare Pages with HTTP 403)
+     - `AUTH_SECRET_KEY=<≥32-char random secret>`
+     - `TRUST_PROXY=true`
+     - `CORS_ORIGINS=https://app.your-domain.com` and `FRONTEND_BASE_URL=https://app.your-domain.com`
+   - *Scaling note*: When scaling beyond a single Uvicorn worker, back `RateLimitMiddleware`, `AuthBruteForceGuard`, `TTLCache`, and async job stores with Redis (e.g., Upstash) and migrate `AuthStore` from SQLite to PostgreSQL.

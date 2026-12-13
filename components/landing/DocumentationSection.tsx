@@ -11,6 +11,14 @@ type DocTab = "guide" | "api" | "security" | "deploy";
 
 const API_GROUPS = [
   {
+    group: "Auth & Identity",
+    endpoints: [
+      { method: "POST", path: "/api/auth/register · /login · /logout", desc: "scrypt password auth, brute-force lockout & HttpOnly revoked sessions" },
+      { method: "GET", path: "/api/auth/me · /config", desc: "Active authenticated user & enabled OAuth provider config" },
+      { method: "GET", path: "/api/auth/google/start · /callback", desc: "Google OAuth 2.0 with state CSRF cookie & PKCE S256" },
+    ],
+  },
+  {
     group: "Structure & 3D",
     endpoints: [
       { method: "GET", path: "/api/structure/catalog", desc: "Curated PDB presets (1X9N LIG1, 8RUC RuBisCO)" },
@@ -63,7 +71,7 @@ export function DocumentationSection() {
         </h2>
         <p className="mx-auto mt-3 max-w-2xl text-sm leading-relaxed text-mist">
           Everything you need to edit DNA/RNA sequences, query live biological databases, integrate
-          the 36-endpoint FastAPI backend, or deploy Protheon on your own infrastructure.
+          the 43-endpoint FastAPI backend behind the same-origin API proxy, or deploy Protheon privately.
         </p>
 
         <div className="mt-7 inline-flex flex-wrap justify-center gap-1.5 rounded-full border border-ink-950/10 bg-white/80 p-1">
@@ -159,12 +167,12 @@ export function DocumentationSection() {
                 body: "Uploaded .gb, .gbk, binary SnapGene .dna, FASTA, and CSV/TSV files are parsed directly in your browser via @teselagen/bio-parsers — proprietary sequences stay local unless you explicitly submit an analysis job.",
               },
               {
-                title: "Zero Exposed Client Secrets",
-                body: "The frontend ships only NEXT_PUBLIC_API_BASE_URL. Optional NCBI Entrez, Ensembl, and Nextflow Tower credentials live exclusively in server-side backend/.env and are never returned to browsers.",
+                title: "Hidden Backend & Zero Client Secrets",
+                body: "The browser calls only same-origin /api/* routes — never a raw backend URL. A server-side Next.js dev proxy and Cloudflare Pages Function (functions/api/[[path]].ts) forward requests to BACKEND_ORIGIN while injecting X-Protheon-Gateway; all secrets stay strictly server-side.",
               },
               {
-                title: "Hardened FastAPI Stack",
-                body: "Enforces outermost CORS allowlisting, strict CSP & security headers, 5 MB request & 64 MB upstream file caps, per-IP rate limiting (120 req/min), CSRF double-submit cookies with automatic client bootstrap, fail-closed 422 handlers, and Zod validation on every response.",
+                title: "Hardened FastAPI & Auth Stack",
+                body: "Enforces GatewaySecretMiddleware (fail-closed in prod), outermost CORS allowlisting, HSTS & strict CSP, hidden prod OpenAPI docs, scrypt + HttpOnly sessions, Google OAuth 2.0 PKCE, per-IP & login brute-force rate limits, CSRF double-submit cookies, and Zod validation.",
               },
             ].map((item) => (
               <div key={item.title} className="rounded-2xl border border-ink-950/10 bg-white/90 p-5">
@@ -180,28 +188,30 @@ export function DocumentationSection() {
             <div className="rounded-2xl border border-ink-950/10 bg-white/90 p-5">
               <h3 className="text-sm font-semibold text-frost">Local Quick Start</h3>
               <pre className="glass-panel mt-3 overflow-x-auto p-3.5 font-mono text-[11px] leading-6 text-frost">
-{`# One-command launcher (Windows / macOS / Linux)
+{`# One-command launcher (loopback API :8000 hidden behind :3000/api/*)
 start-all.bat          # Windows
 ./start-all.sh         # macOS / Linux
 
 # Or manual two-terminal startup
 cd backend && pip install -r requirements.txt
-python -m uvicorn app.main:app --reload --port 8000
+python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 
-npm install && npm run dev`}
+BACKEND_ORIGIN=http://127.0.0.1:8000 npm run dev`}
               </pre>
             </div>
             <div className="rounded-2xl border border-ink-950/10 bg-white/90 p-5">
               <h3 className="text-sm font-semibold text-frost">Production Deployment</h3>
               <pre className="glass-panel mt-3 overflow-x-auto p-3.5 font-mono text-[11px] leading-6 text-frost">
-{`# Frontend: static export → Cloudflare Pages (out/)
-NEXT_PUBLIC_API_BASE_URL=https://api.your-domain.com npm run deploy
+{`# Frontend + Edge BFF Proxy (Cloudflare Pages: out/ + functions/api/[[path]].ts)
+# Set encrypted Pages secrets BACKEND_ORIGIN & GATEWAY_SHARED_SECRET in dashboard
+npm run deploy
 
-# Backend: containerized FastAPI ASGI service
+# Private FastAPI Backend (hidden behind Cloudflare Tunnel / VPC)
 docker build -t protheon-api ./backend
-docker run -p 8000:8000 -e CORS_ORIGINS=https://your-domain.com protheon-api
+docker run -p 127.0.0.1:8000:8000 -e ENVIRONMENT=production \\
+  -e REQUIRE_GATEWAY_SECRET=true -e GATEWAY_SHARED_SECRET=... protheon-api
 
-# Offline test suite (248 tests)
+# Offline test suite (256 tests)
 python -m pytest backend/tests -q`}
               </pre>
             </div>

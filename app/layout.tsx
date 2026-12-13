@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { AppBoundary } from "@/components/AppBoundary";
+import { AuthProvider } from "@/lib/auth";
 
 export const metadata: Metadata = {
   title: "Protheon — Weightless protein analysis",
@@ -56,7 +57,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en">
       <body className="antialiased">
         <BackgroundField />
-        <AppBoundary>{children}</AppBoundary>
+        <AppBoundary>
+          <AuthProvider>{children}</AuthProvider>
+        </AppBoundary>
       </body>
     </html>
   );

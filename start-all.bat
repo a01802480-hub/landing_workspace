@@ -108,8 +108,8 @@ if "!NO_BACKEND!"=="1" (
 ) else if "!PORT_8000!"=="0" (
     echo   [1/2] Backend already running on http://localhost:8000 - reusing it.
 ) else (
-    echo   [1/2] Starting Backend API on http://localhost:8000...
-    start "Protheon Backend" /D "%ROOT_DIR%\backend" cmd /k "python -m uvicorn app.main:app --reload --port 8000"
+    echo   [1/2] Starting private Backend API on 127.0.0.1:8000 ^(loopback-only^)...
+    start "Protheon Backend" /D "%ROOT_DIR%\backend" cmd /k "python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000"
 )
 
 >nul ping -n 5 127.0.0.1
@@ -118,8 +118,8 @@ if "!PORT_3000!"=="0" (
     echo   [2/2] Workspace already running on http://localhost:3000 - reusing it.
     echo         ^(To restart it with a fresh build, close that window first.^)
 ) else (
-    echo   [2/2] Starting Protheon Workspace on http://localhost:3000...
-    start "Protheon Workspace" /D "%ROOT_DIR%" cmd /k "set NEXT_PUBLIC_API_BASE_URL=http://localhost:8000&& npm run dev"
+    echo   [2/2] Starting Protheon Workspace on http://localhost:3000 ^(proxying /api/* internally^)...
+    start "Protheon Workspace" /D "%ROOT_DIR%" cmd /k "set BACKEND_ORIGIN=http://127.0.0.1:8000&& npm run dev"
 )
 
 >nul ping -n 3 127.0.0.1
@@ -131,8 +131,7 @@ echo ========================================
 echo.
 echo   Workspace:    http://localhost:3000
 if "!NO_BACKEND!"=="0" (
-    echo   Backend API:  http://localhost:8000/api
-    echo   API Docs:     http://localhost:8000/api/docs
+    echo   API Proxy:    http://localhost:3000/api ^(forwarded internally to 127.0.0.1:8000^)
 )
 echo.
 echo   Open http://localhost:3000 in your browser to get started.

@@ -24,6 +24,18 @@ backend/var.json
 backend/var2.json
 backend/rcsb.json
 
+# Private founder launch & operations guide (never commit)
+LAUNCH_GUIDE.md
+
+# Local Cloudflare Wrangler edge secrets (BACKEND_ORIGIN, GATEWAY_SHARED_SECRET)
+.dev.vars
+.dev.vars.*
+
+# Local SQLite auth database
+backend/data/
+*.db
+*.sqlite3
+
 # Local API tokens
 *.token
 

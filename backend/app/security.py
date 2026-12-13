@@ -1,14 +1,12 @@
 """Security middleware stack for Protheon.
 
-Three layers, added in order (CORS is added first in main.py so preflight
-requests are answered before any enforcement):
-
-1. SecurityHeadersMiddleware — CSP + hardening headers, plus an early
-   content-length check that rejects oversized bodies before parsers run.
-2. CsrfProtectMiddleware — double-submit-cookie CSRF protection on every
-   state-changing method.
-3. RateLimitMiddleware — per-client-IP token bucket (in-memory; fine for a
-   single instance — see README for multi-worker notes).
+Layers (registered innermost → outermost in main.py because Starlette wraps LIFO):
+1. CORSMiddleware (outermost) — allowlist origins + credentials + preflight.
+2. SecurityHeadersMiddleware — CSP, HSTS (in prod), Permissions-Policy, body cap.
+3. GatewaySecretMiddleware (optional) — enforces `X-Protheon-Gateway` when
+   `GATEWAY_SHARED_SECRET` is configured so direct backend hits are blocked.
+4. RateLimitMiddleware — per-client-IP sliding window on `/api/*`.
+5. CsrfProtectMiddleware — double-submit-cookie CSRF on every mutating method.
 """
 from __future__ import annotations
 
@@ -19,13 +17,12 @@ from collections import defaultdict
 
 from fastapi import Request
 from starlette.middleware.base import BaseHTTPMiddleware
-from starlette.responses import JSONResponse, Response
-
-from .config import get_settings
+from starlette.responses import JSONResponse
 
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 CSRF_COOKIE = "protheon_csrf"
 CSRF_HEADER = "X-CSRF-Token"
+GATEWAY_HEADER = "X-Protheon-Gateway"
 _MAX_BODY_BYTES = 5_000_000  # 5 MB cap on request bodies
 
 # Swagger UI needs its CDN + inline assets; everything else gets the strict CSP.
@@ -39,6 +36,10 @@ _API_CSP = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-ac
 
 
 class SecurityHeadersMiddleware(BaseHTTPMiddleware):
+    def __init__(self, app, enable_hsts: bool = False) -> None:
+        super().__init__(app)
+        self.enable_hsts = enable_hsts
+
     async def dispatch(self, request: Request, call_next):
         content_length = request.headers.get("content-length", "0")
         if content_length.isdigit() and int(content_length) > _MAX_BODY_BYTES:
@@ -48,6 +49,10 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["Referrer-Policy"] = "no-referrer"
         response.headers["Cache-Control"] = "no-store"
+        response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+        response.headers["X-Permitted-Cross-Domain-Policies"] = "none"
+        if self.enable_hsts:
+            response.headers["Strict-Transport-Security"] = "max-age=63072000; includeSubDomains; preload"
         path = request.url.path
         if path.startswith(("/api/docs", "/api/redoc")):
             response.headers["Content-Security-Policy"] = _DOCS_CSP
@@ -56,15 +61,33 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         return response
 
 
-class CsrfProtectMiddleware(BaseHTTPMiddleware):
-    """Double-submit-cookie CSRF protection.
+class GatewaySecretMiddleware(BaseHTTPMiddleware):
+    """Fail-closed origin lock for Edge/BFF proxy deployments.
 
-    Any safe (GET/HEAD/OPTIONS) response sets a random token in a SameSite=Lax,
-    non-HttpOnly cookie. State-changing requests must echo the same value in the
-    `X-CSRF-Token` header. A cross-site attacker can neither read the cookie
-    (CORS + SameSite) nor forge the header, and a cross-site form POST will not
-    carry the Lax cookie. `hmac.compare_digest` makes the comparison constant-time.
+    When `GATEWAY_SHARED_SECRET` is configured, rejects any `/api/*` request
+    (except `/api/health` for load-balancer health probes) that does not
+    present the matching `X-Protheon-Gateway` header in constant time.
     """
+
+    def __init__(self, app, shared_secret: str) -> None:
+        super().__init__(app)
+        self.shared_secret = shared_secret
+
+    async def dispatch(self, request: Request, call_next):
+        path = request.url.path
+        if path.startswith("/api") and path != "/api/health" and request.method != "OPTIONS":
+            provided = request.headers.get(GATEWAY_HEADER, "")
+            if not provided or not hmac.compare_digest(provided, self.shared_secret):
+                return JSONResponse({"detail": "Forbidden origin access."}, status_code=403)
+        return await call_next(request)
+
+
+class CsrfProtectMiddleware(BaseHTTPMiddleware):
+    """Double-submit-cookie CSRF protection."""
+
+    def __init__(self, app, secure_cookie: bool = False) -> None:
+        super().__init__(app)
+        self.secure_cookie = secure_cookie
 
     async def dispatch(self, request: Request, call_next):
         if request.method in SAFE_METHODS:
@@ -76,8 +99,8 @@ class CsrfProtectMiddleware(BaseHTTPMiddleware):
                     CSRF_COOKIE,
                     cookie_token,
                     samesite="lax",
-                    httponly=False,  # the page's JS must read it to echo it back
-                    secure=False,    # localhost is http; set True behind TLS
+                    httponly=False,  # JS reads it to echo in X-CSRF-Token
+                    secure=self.secure_cookie,
                     max_age=86400,
                 )
             return response
@@ -115,3 +138,27 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
                 return JSONResponse({"detail": "Rate limit exceeded. Retry shortly."}, status_code=429)
             hits.append(now)
         return await call_next(request)
+
+
+class AuthBruteForceGuard:
+    """Sliding-window brute-force limiter for login & registration endpoints."""
+
+    def __init__(self, max_attempts: int = 10, window_seconds: float = 300.0) -> None:
+        self.max_attempts = max_attempts
+        self.window_seconds = window_seconds
+        self._attempts: defaultdict[str, list[float]] = defaultdict(list)
+
+    def check_allowed(self, key: str) -> bool:
+        now = time.monotonic()
+        recent = [t for t in self._attempts[key] if now - t < self.window_seconds]
+        self._attempts[key] = recent
+        return len(recent) < self.max_attempts
+
+    def record_failure(self, key: str) -> None:
+        now = time.monotonic()
+        recent = [t for t in self._attempts[key] if now - t < self.window_seconds]
+        recent.append(now)
+        self._attempts[key] = recent
+
+    def reset(self, key: str) -> None:
+        self._attempts.pop(key, None)

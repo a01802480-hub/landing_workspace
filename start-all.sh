@@ -27,16 +27,16 @@ fi
 echo ""
 BACKEND_PID=""
 if command -v python >/dev/null 2>&1; then
-    echo "[1/2] Starting Backend API on http://localhost:8000..."
-    (cd "$ROOT_DIR/backend" && python -m uvicorn app.main:app --reload --port 8000) &
+    echo "[1/2] Starting private Backend API on 127.0.0.1:8000 (loopback-only)..."
+    (cd "$ROOT_DIR/backend" && python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000) &
     BACKEND_PID=$!
     sleep 3
 else
     echo "[1/2] SKIPPED — Backend API (Python not found)."
 fi
 
-echo "[2/2] Starting Protheon Workspace on http://localhost:3000..."
-NEXT_PUBLIC_API_BASE_URL=http://localhost:8000 npm --prefix "$ROOT_DIR" run dev &
+echo "[2/2] Starting Protheon Workspace on http://localhost:3000 (proxying /api/* internally)..."
+BACKEND_ORIGIN=http://127.0.0.1:8000 npm --prefix "$ROOT_DIR" run dev &
 FRONTEND_PID=$!
 
 echo ""
@@ -46,8 +46,7 @@ echo "========================================"
 echo ""
 echo "Workspace:    http://localhost:3000"
 if [ -n "$BACKEND_PID" ]; then
-    echo "Backend API:  http://localhost:8000/api"
-    echo "API Docs:     http://localhost:8000/api/docs"
+    echo "API Proxy:    http://localhost:3000/api (forwarded internally to 127.0.0.1:8000)"
 fi
 echo ""
 echo "Press Ctrl+C to stop all services"

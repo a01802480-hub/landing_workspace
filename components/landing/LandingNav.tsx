@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, Dna } from "lucide-react";
+import { ArrowRight, Dna, LogOut } from "lucide-react";
+import { useAuth } from "@/lib/auth";
 
 const NAV_LINKS = [
   { href: "#showcase", label: "Workings" },
@@ -12,6 +13,8 @@ const NAV_LINKS = [
 ];
 
 export function LandingNav() {
+  const { user, logout } = useAuth();
+
   return (
     <header className="sticky top-0 z-40 border-b border-ink-950/8 bg-white/75 backdrop-blur-lg">
       <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-6 py-3">
@@ -33,9 +36,21 @@ export function LandingNav() {
         </nav>
 
         <div className="flex items-center gap-2.5">
-          <a href="#documentation" className="btn-ghost hidden px-4 py-1.5 text-xs sm:inline-flex">
-            Docs
-          </a>
+          {user ? (
+            <button
+              type="button"
+              onClick={() => void logout()}
+              title={`Signed in as ${user.email} — click to sign out`}
+              className="btn-ghost hidden items-center gap-1.5 px-3.5 py-1.5 text-xs sm:inline-flex"
+            >
+              <span>{user.name.split(" ")[0]}</span>
+              <LogOut className="h-3.5 w-3.5" />
+            </button>
+          ) : (
+            <Link href="/login" className="btn-ghost hidden px-4 py-1.5 text-xs sm:inline-flex">
+              Sign in
+            </Link>
+          )}
           <Link href="/workspace" className="btn-primary px-4 py-1.5 text-xs whitespace-nowrap">
             Open Workspace
             <ArrowRight className="h-3.5 w-3.5" aria-hidden />
